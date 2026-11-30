@@ -1,7 +1,7 @@
 //! Cadence: type words on the beat. A word's first letter is timed; the rest
 //! only has to be right, and done before the next word is well on its way.
 
-use super::{Ctx, Hud, Info, Mark, Mode, Stage, Start};
+use super::{Ctx, Hud, Info, Mark, Mode, Scene, Stage, Start, rank};
 use crate::audio::Player;
 use crate::config::Level;
 use crate::content::tracks::{self, Chart};
@@ -53,7 +53,7 @@ enum Clock {
 struct Cadence {
     chart: Option<Chart>,
     clock: Clock,
-    /// Index in the chart of each word that is typed.
+    /// When each word is due.
     due: Vec<f64>,
     tight: f64,
     close: f64,
@@ -149,7 +149,7 @@ impl Cadence {
             }
             let n = s.typed(i).len();
             self.tail.clear();
-            if n > 0 && !s.is_exact(i) {
+            if n > 0 && !s.exact(i) {
                 self.tail.extend(s.target.word(i).iter().skip(n));
                 self.tail_at = t;
             }
@@ -235,7 +235,7 @@ impl Mode for Cadence {
         };
         self.chart = Some(chart);
         // Endless: the last word ends with its time, not with its last letter.
-        Ok(Start { session: Session::new(target, rules, true), source: None })
+        Ok(Start::new(Session::new(target, rules, true)))
     }
 
     fn on_key(&mut self, k: Key, s: &mut Session, now: Instant) -> bool {
@@ -261,7 +261,7 @@ impl Mode for Cadence {
                 return true;
             }
             self.tail.clear();
-        } else if s.is_exact(i)
+        } else if s.exact(i)
             && i + 1 < self.due.len()
             && let Key::Char(c) = k
             && s.matches(s.target.word(i + 1)[0], c)
@@ -290,7 +290,7 @@ impl Mode for Cadence {
         self.settle(s, now);
         // Nothing to wait for after the last word.
         let last = self.due.len().saturating_sub(1);
-        if s.is_running() && s.current() == last && s.is_exact(last) {
+        if s.is_running() && s.current() == last && s.exact(last) {
             s.advance(now);
             self.settle(s, now);
         }
@@ -313,10 +313,11 @@ impl Mode for Cadence {
         Some(Duration::from_secs_f64((next - t).clamp(0.0, 1.0)).max(soon))
     }
 
-    fn stage(&self, now: Instant) -> Option<Stage<'_>> {
+    fn scene(&self, _s: &Session, now: Instant) -> Scene<'_> {
+        let Some(chart) = &self.chart else { return Scene::Text };
         let i = self.marks.len();
-        Some(Stage {
-            chart: self.chart.as_ref()?,
+        Scene::Stage(Stage {
+            chart,
             marks: &self.marks,
             time: self.time(now),
             last: i
@@ -343,7 +344,7 @@ impl Mode for Cadence {
         // Values have 22 columns.
         let mut v = vec![
             ("track", format!("{}, {:.0} wpm", c.title, c.speed)),
-            ("rank", format!("{} ({:.0}%)", rank(self.score()), self.score())),
+            ("rank", format!("{} ({:.0}%)", rank(self.score(), RANKS), self.score())),
             ("words", format!("{} tight, {} close", n(Mark::Tight), n(Mark::Close))),
             ("", format!("{} off, {} missed", n(Mark::Off), n(Mark::Missed))),
             ("streak", self.best_streak.to_string()),
@@ -366,8 +367,7 @@ impl Mode for Cadence {
     }
 
     fn hud(&self, _s: &Session, _now: Instant) -> Hud {
-        let (done, all) = (self.marks.len(), self.due.len().max(1));
-        Hud { text: format!("{done}/{all}"), progress: done as f64 / all as f64 }
+        Hud::of(self.marks.len(), self.due.len())
     }
 }
 
@@ -397,15 +397,7 @@ impl Cadence {
     }
 }
 
-fn rank(score: f64) -> char {
-    match score {
-        s if s >= 92.0 => 'S',
-        s if s >= 80.0 => 'A',
-        s if s >= 65.0 => 'B',
-        s if s >= 45.0 => 'C',
-        _ => 'D',
-    }
-}
+const RANKS: [f64; 4] = [92.0, 80.0, 65.0, 45.0];
 
 #[cfg(test)]
 mod tests {
@@ -520,7 +512,7 @@ mod tests {
         press(&mut c, &mut s, Key::Char('r'), now);
         press(&mut c, &mut s, Key::Char('k'), now);
         press(&mut c, &mut s, Key::Char(' '), now);
-        assert_eq!((s.current(), s.typed(1).len(), s.errors()), (1, 0, 0));
+        assert_eq!((s.current(), s.typed(1).len(), s.accuracy()), (1, 0, 100.0));
         press(&mut c, &mut s, Key::Char('b'), now);
         assert_eq!(s.typed(1), ['b']);
     }

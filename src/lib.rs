@@ -1,6 +1,7 @@
 //! clackr: a very fast typing trainer for the terminal.
 
 pub mod app;
+#[cfg_attr(not(feature = "sound"), allow(dead_code))]
 pub mod audio;
 pub mod config;
 pub mod content;

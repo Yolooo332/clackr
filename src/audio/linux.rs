@@ -20,6 +20,8 @@ const PLAYBACK_STREAM_KILLED: u32 = 64;
 const VERSION: u32 = 13;
 const NONE: u32 = u32::MAX;
 const FULL_VOLUME: u32 = 0x10000;
+/// Bytes before every message.
+const HEAD: usize = 20;
 const MAX_MESSAGE: usize = 1 << 16;
 
 /// A message made of tagged values.
@@ -27,7 +29,7 @@ struct Out(Vec<u8>);
 
 impl Out {
     fn new(command: u32, tag: u32) -> Self {
-        Self(vec![0; 20]).u32(command).u32(tag)
+        Self(vec![0; HEAD]).u32(command).u32(tag)
     }
     fn raw(mut self, b: &[u8]) -> Self {
         self.0.extend_from_slice(b);
@@ -54,7 +56,7 @@ impl Out {
         self.raw(b"N")
     }
     fn send(mut self, s: &mut UnixStream) -> io::Result<()> {
-        let n = (self.0.len() - 20) as u32;
+        let n = (self.0.len() - HEAD) as u32;
         header(&mut self.0, n, NONE);
         s.write_all(&self.0)
     }
@@ -63,7 +65,7 @@ impl Out {
 fn header(b: &mut [u8], len: u32, channel: u32) {
     b[..4].copy_from_slice(&len.to_be_bytes());
     b[4..8].copy_from_slice(&channel.to_be_bytes());
-    b[8..20].fill(0);
+    b[8..HEAD].fill(0);
 }
 
 /// Reads tagged values back.
@@ -150,11 +152,11 @@ impl Link {
                 if n > MAX_MESSAGE {
                     return Err(ErrorKind::InvalidData.into());
                 }
-                if self.got.len() >= n + 20 {
-                    let rest = self.got.split_off(n + 20);
+                if self.got.len() >= n + HEAD {
+                    let rest = self.got.split_off(n + HEAD);
                     let mut m = std::mem::replace(&mut self.got, rest);
                     let control = m[4..8] == NONE.to_be_bytes();
-                    m.drain(..20);
+                    m.drain(..HEAD);
                     if control {
                         return Ok(Some(m));
                     }
@@ -241,7 +243,7 @@ pub fn play(mut feed: Feed, shared: &Shared) -> Result<(), String> {
             pcm.resize(n, 0);
             feed.fill(&mut pcm);
             packet.clear();
-            packet.resize(20, 0);
+            packet.resize(HEAD, 0);
             header(&mut packet, n as u32 * 2, channel);
             packet.extend(pcm.iter().flat_map(|s| s.to_le_bytes()));
             link.s.write_all(&packet).map_err(text)?;

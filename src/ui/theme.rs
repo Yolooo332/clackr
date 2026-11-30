@@ -1,37 +1,41 @@
 //! Colors.
 
-use crate::config::{self, Background, Config};
+use crate::config::{Background, Config};
+use crate::content::pack::{Pack, bundled};
 use crate::engine::Class;
 use ratatui::style::{Color, Modifier, Style};
 
-macro_rules! bundled {
-    ($($n:literal),+ $(,)?) => {
-        &[$(($n, include_str!(concat!("../../data/themes/", $n, ".toml")))),+]
-    };
-}
-
-const BUNDLED: &[(&str, &str)] = bundled![
-    "ember",
-    "tidepool",
-    "moss",
-    "paper",
-    "neonrain",
-    "amberglass",
-    "apricot",
-    "aurora",
-    "glacier",
-    "graphite",
-    "harbor",
-    "inkwell",
-    "kiln",
-    "lavafield",
-    "lichen",
-    "mintleaf",
-    "orchid",
-    "plumwine",
-    "saltflat",
-    "signal",
-];
+static PACK: Pack = Pack {
+    what: "theme",
+    folder: "themes",
+    ext: "toml",
+    bundled: bundled!(
+        "themes",
+        "toml",
+        [
+            "ember",
+            "tidepool",
+            "moss",
+            "paper",
+            "neonrain",
+            "amberglass",
+            "apricot",
+            "aurora",
+            "glacier",
+            "graphite",
+            "harbor",
+            "inkwell",
+            "kiln",
+            "lavafield",
+            "lichen",
+            "mintleaf",
+            "orchid",
+            "plumwine",
+            "saltflat",
+            "signal",
+        ]
+    ),
+};
 
 /// Uses the terminal's own palette.
 pub const TERMINAL: &str = "terminal";
@@ -88,9 +92,8 @@ pub struct Theme {
 
 /// Bundled themes, the terminal's own colors, then the user's themes.
 pub fn names() -> Vec<String> {
-    let mut v: Vec<String> = BUNDLED.iter().map(|(n, _)| n.to_string()).collect();
-    v.push(TERMINAL.into());
-    v.extend(config::user_files("themes", "toml"));
+    let mut v = PACK.names();
+    v.insert(PACK.bundled.len(), TERMINAL.into());
     v
 }
 
@@ -113,11 +116,7 @@ impl Theme {
         if cfg.theme == TERMINAL || depth == Depth::Ansi16 {
             return Ok(Self::ansi(&cfg.theme));
         }
-        let text = match BUNDLED.iter().find(|(n, _)| *n == cfg.theme) {
-            Some((_, t)) => (*t).to_string(),
-            None => config::user_file("themes", &cfg.theme, "toml")
-                .ok_or_else(|| format!("no theme `{}`", cfg.theme))?,
-        };
+        let text = PACK.get(&cfg.theme)?;
         Self::parse(&cfg.theme, &text, depth, cfg.background == Background::Transparent)
     }
 
@@ -126,36 +125,32 @@ impl Theme {
             .parse()
             .map_err(|e: toml::de::Error| format!("theme `{name}`: {}", e.message()))?;
         let hex = |key: &str| {
-            t.get(key)
-                .and_then(|v| v.as_str())
-                .filter(|s| rgb(s).is_some())
-                .map(str::to_string)
+            let found = t.get(key).and_then(|v| v.as_str());
+            found
+                .and_then(|s| Some((rgb(s)?, s.to_string())))
                 .ok_or_else(|| format!("theme `{name}`: `{key}` must be a color like \"#aabbcc\""))
         };
-        let color = |key: &str| hex(key).map(|h| to_color(rgb(&h).expect("checked"), depth));
-        let fg = |key: &str| color(key).map(|c| Style::new().fg(c));
-        let bg = color("bg")?;
-        let raw = |key: &str| hex(key).map(|h| rgb(&h).expect("checked"));
+        let raw = |key: &str| hex(key).map(|(c, _)| c);
+        let paint = |c: Rgb| to_color(c, depth);
         let (ground, text, dim) = (raw("bg")?, raw("text")?, raw("dim")?);
         let (accent, error) = (raw("accent")?, raw("error")?);
+        let fg = |c: Rgb| Style::new().fg(paint(c));
         let [string, number] = companions(accent, error);
         let comment = mix(text, dim, 0.6);
         let syntax = [accent, string, number, comment].map(|c| {
             let typed = readable(c, text, ground);
-            let pair = [typed, mix(dim, typed, 0.25)];
-            let [a, b] = pair.map(|c| Style::new().fg(to_color(c, depth)));
-            (a, b)
+            (fg(typed), fg(mix(dim, typed, 0.25)))
         });
         Ok(Self {
             name: name.into(),
-            bg: if transparent { Color::Reset } else { bg },
-            text: fg("text")?,
-            dim: fg("dim")?,
-            accent: fg("accent")?,
-            error: fg("error")?,
+            bg: if transparent { Color::Reset } else { paint(ground) },
+            text: fg(text),
+            dim: fg(dim),
+            accent: fg(accent),
+            error: fg(error),
             syntax,
-            cursor_hex: Some(hex("accent")?),
-            bg_hex: if transparent { None } else { Some(hex("bg")?) },
+            cursor_hex: Some(hex("accent")?.1),
+            bg_hex: if transparent { None } else { Some(hex("bg")?.1) },
         })
     }
 
@@ -191,7 +186,9 @@ impl Theme {
     }
 }
 
-fn rgb(s: &str) -> Option<(u8, u8, u8)> {
+type Rgb = (u8, u8, u8);
+
+fn rgb(s: &str) -> Option<Rgb> {
     let h = s.strip_prefix('#')?;
     if h.len() != 6 || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
@@ -199,8 +196,6 @@ fn rgb(s: &str) -> Option<(u8, u8, u8)> {
     let n = u32::from_str_radix(h, 16).ok()?;
     Some(((n >> 16) as u8, (n >> 8) as u8, n as u8))
 }
-
-type Rgb = (u8, u8, u8);
 
 fn mix(a: Rgb, b: Rgb, t: f64) -> Rgb {
     let m = |a: u8, b: u8| (a as f64 + (b as f64 - a as f64) * t).round() as u8;
@@ -273,14 +268,14 @@ fn companions(accent: Rgb, error: Rgb) -> [Rgb; 2] {
     })
 }
 
-fn to_color((r, g, b): (u8, u8, u8), depth: Depth) -> Color {
+fn to_color((r, g, b): Rgb, depth: Depth) -> Color {
     if depth == Depth::True {
         return Color::Rgb(r, g, b);
     }
     // Nearest of the 6x6x6 cube and the gray ramp.
     const STEPS: [u8; 6] = [0, 95, 135, 175, 215, 255];
     let near = |v: u8| (0..6).min_by_key(|&i| STEPS[i].abs_diff(v)).unwrap_or(0);
-    let dist = |x: (u8, u8, u8)| {
+    let dist = |x: Rgb| {
         let d = |a: u8, b: u8| (a.abs_diff(b) as u32).pow(2);
         d(x.0, r) + d(x.1, g) + d(x.2, b)
     };
@@ -308,7 +303,7 @@ mod tests {
 
     #[test]
     fn code_is_readable_and_typed_stands_out_in_every_theme() {
-        for (name, text) in BUNDLED {
+        for (name, text) in PACK.bundled {
             let t = Theme::parse(name, text, Depth::True, false).unwrap();
             let rgb = |c: Option<Color>| match c {
                 Some(Color::Rgb(r, g, b)) => (r, g, b),
@@ -347,7 +342,7 @@ mod tests {
             };
             0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
         };
-        for (name, text) in BUNDLED {
+        for (name, text) in PACK.bundled {
             let t: toml::Table = text.parse().unwrap();
             let get = |k: &str| t[k].as_str().unwrap().to_string();
             let ratio = |a: &str, b: &str| {

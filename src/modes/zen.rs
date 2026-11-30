@@ -16,7 +16,7 @@ struct Zen;
 
 impl Mode for Zen {
     fn start(&mut self, _: Ctx) -> Result<Start, String> {
-        Ok(Start { session: Session::zen(), source: None })
+        Ok(Start::new(Session::zen()))
     }
 
     fn esc_finishes(&self) -> bool {

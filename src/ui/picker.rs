@@ -5,7 +5,7 @@ use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Clear, Paragraph};
+use ratatui::widgets::{Block, Clear};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Go {
@@ -164,7 +164,7 @@ impl Picker {
             f.render_widget(line, r);
         }
         if self.shown.is_empty() {
-            f.render_widget(Paragraph::new("  nothing matches").style(t.dim), row(2));
+            f.render_widget(Line::styled("  nothing matches", t.dim), row(2));
         }
     }
 }

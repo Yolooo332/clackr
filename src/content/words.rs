@@ -1,23 +1,18 @@
 //! Bundled word lists and the generator for random words.
 
-use crate::config::{self, Config};
+use crate::config::Config;
 use crate::content::clean;
+use crate::content::pack::{Pack, bundled};
 use fastrand::Rng;
 use std::borrow::Cow;
 
-const ENGLISH: &str = include_str!("../../data/words/english.txt");
-const ENGLISH_1K: &str = include_str!("../../data/words/english_1k.txt");
-const ENGLISH_5K: &str = include_str!("../../data/words/english_5k.txt");
-
-const BUNDLED: &[(&str, &str)] =
-    &[("english", ENGLISH), ("english_1k", ENGLISH_1K), ("english_5k", ENGLISH_5K)];
-
-/// Bundled lists, then the user's own (`words/NAME.txt`, one word per line).
-pub fn names() -> Vec<String> {
-    let mut v: Vec<String> = BUNDLED.iter().map(|(n, _)| n.to_string()).collect();
-    v.extend(config::user_files("words", "txt"));
-    v
-}
+/// The user's own have one word per line.
+pub static PACK: Pack = Pack {
+    what: "word list",
+    folder: "words",
+    ext: "txt",
+    bundled: bundled!("words", "txt", ["english", "english_1k", "english_5k"]),
+};
 
 pub struct Generator {
     list: Vec<Cow<'static, str>>,
@@ -29,11 +24,9 @@ pub struct Generator {
 
 impl Generator {
     pub fn new(cfg: &Config) -> Result<Self, String> {
-        let list: Vec<Cow<'static, str>> = match BUNDLED.iter().find(|(n, _)| *n == cfg.language) {
-            Some((_, text)) => text.lines().map(Cow::Borrowed).collect(),
-            None => {
-                let text = config::user_file("words", &cfg.language, "txt")
-                    .ok_or_else(|| format!("no word list `{}`", cfg.language))?;
+        let list: Vec<Cow<'static, str>> = match PACK.get(&cfg.language)? {
+            Cow::Borrowed(text) => text.lines().map(Cow::Borrowed).collect(),
+            Cow::Owned(text) => {
                 clean(&text).split_whitespace().map(|w| Cow::Owned(w.to_string())).collect()
             }
         };
@@ -102,7 +95,7 @@ mod tests {
 
     #[test]
     fn lists_are_typeable() {
-        for (list, n) in [(ENGLISH, 200), (ENGLISH_1K, 1000), (ENGLISH_5K, 5000)] {
+        for ((_, list), n) in PACK.bundled.iter().zip([200, 1000, 5000]) {
             let words: Vec<_> = list.lines().collect();
             assert_eq!(words.len(), n);
             assert!(

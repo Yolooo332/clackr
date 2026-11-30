@@ -1,7 +1,8 @@
 //! What you see after a test.
 
 use super::theme::Theme;
-use crate::config::Unit;
+use super::{curve, tick};
+use crate::config::{Unit, Value};
 use crate::engine::{Fail, Summary};
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -25,7 +26,7 @@ const DIGITS: [[u8; 5]; 10] = [
 ];
 
 /// A number as three rows of half blocks.
-pub fn big(n: &str) -> [String; 3] {
+fn big(n: &str) -> [String; 3] {
     let mut rows = [String::new(), String::new(), String::new()];
     for b in n.bytes() {
         if !b.is_ascii_digit() {
@@ -53,15 +54,6 @@ pub fn big(n: &str) -> [String; 3] {
         }
     }
     rows
-}
-
-pub fn unit_name(u: Unit) -> &'static str {
-    match u {
-        Unit::Wpm => "wpm",
-        Unit::Cpm => "cpm",
-        Unit::Wps => "wps",
-        Unit::Cps => "cps",
-    }
 }
 
 fn unit_words(u: Unit) -> &'static str {
@@ -117,7 +109,7 @@ pub fn render(
 ) {
     let speed = |v| unit.format(v, decimals);
     if area.height < 6 || area.width < 30 {
-        let text = format!("{} {}  {:.0}%", speed(s.wpm), unit_name(unit), s.accuracy);
+        let text = format!("{} {}  {:.0}%", speed(s.wpm), unit.show(), s.accuracy);
         f.render_widget(Paragraph::new(text).style(t.accent), area);
         return;
     }
@@ -202,31 +194,28 @@ fn chart(f: &mut Frame, area: Rect, s: &Summary, unit: Unit, t: &Theme) {
     let top = raw.iter().chain(&wpm).map(|p| p.1).fold(20.0, f64::max);
     let top = (top / 20.0).ceil() * 20.0;
     let n = s.samples.len() as f64;
-    let line = |data, style| {
-        Dataset::default()
-            .marker(Marker::Braille)
-            .graph_type(GraphType::Line)
-            .style(style)
-            .data(data)
-    };
     let sets = vec![
-        line(&raw, t.dim),
-        line(&wpm, t.accent),
+        curve(&raw, t.dim),
+        curve(&wpm, t.accent),
         Dataset::default()
             .marker(Marker::Dot)
             .graph_type(GraphType::Scatter)
             .style(t.error)
             .data(&errors),
     ];
-    let label = |v: f64| Span::styled(format!("{v:.0}"), t.dim);
     f.render_widget(
         Chart::new(sets)
-            .x_axis(Axis::default().style(t.dim).bounds([1.0, n]).labels([label(1.0), label(n)]))
-            .y_axis(Axis::default().style(t.dim).bounds([0.0, top]).labels([
-                Span::styled(unit.format(0.0, false), t.dim),
-                Span::styled(unit.format(top / 2.0, false), t.dim),
-                Span::styled(unit.format(top, false), t.dim),
-            ])),
+            .x_axis(
+                Axis::default()
+                    .style(t.dim)
+                    .bounds([1.0, n])
+                    .labels([tick(1.0, t.dim), tick(n, t.dim)]),
+            )
+            .y_axis(
+                Axis::default().style(t.dim).bounds([0.0, top]).labels(
+                    [0.0, top / 2.0, top].map(|v| Span::styled(unit.format(v, false), t.dim)),
+                ),
+            ),
         area,
     );
 }

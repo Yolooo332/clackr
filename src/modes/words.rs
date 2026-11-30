@@ -1,9 +1,8 @@
 //! A fixed number of random words.
 
-use super::{Ctx, Hud, Info, Mode, Start, word_hud};
+use super::{Ctx, Info, Mode, Start};
 use crate::content::words::Generator;
 use crate::engine::{Sep, Session, Target};
-use std::time::Instant;
 
 pub const INFO: Info = Info {
     id: "words",
@@ -23,10 +22,6 @@ impl Mode for Words {
             g.next(rng, &mut buf);
             target.push(&buf, 0, Sep::Space);
         }
-        Ok(Start { session: Session::new(target, cfg.rules(), false), source: None })
-    }
-
-    fn hud(&self, s: &Session, _now: Instant) -> Hud {
-        word_hud(s)
+        Ok(Start::new(Session::new(target, cfg.rules(), false)))
     }
 }

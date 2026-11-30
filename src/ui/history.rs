@@ -1,13 +1,13 @@
 //! Past results.
 
 use super::theme::Theme;
+use super::{curve, rows, tick};
 use crate::config::Config;
 use crate::store::{self, History, Record};
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::symbols::Marker;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Axis, Chart, Dataset, GraphType, Paragraph};
+use ratatui::widgets::{Axis, Chart};
 
 #[derive(Default)]
 pub struct Page {
@@ -55,8 +55,7 @@ impl Page {
         }
         let what = if self.only_kind { kind } else { "all tests" };
         if list.is_empty() {
-            let p = Paragraph::new(format!("{what}: no results yet")).style(t.dim);
-            f.render_widget(p, area);
+            f.render_widget(Line::styled(format!("{what}: no results yet"), t.dim), area);
             return;
         }
         let speed = |v: f64| cfg.unit.format(v, cfg.decimals);
@@ -73,18 +72,17 @@ impl Page {
             x.push(Span::styled(format!("{name} "), t.dim));
             x.push(Span::styled(format!("{v}   "), t.text));
         }
-        f.render_widget(Line::from(x), Rect { height: 1, ..area });
+        f.render_widget(Line::from(x), rows(area, 0, 1));
 
         let mut y = 2;
         if area.height >= 18 && list.len() > 1 {
-            let r = Rect { y: area.y + y, height: 8, ..area };
-            self.chart(f, r, &list, t);
+            chart(f, rows(area, y, 8), &list, t);
             y += 9;
         }
-        let rows = (area.height - y) as usize;
-        self.scroll = self.scroll.min(list.len().saturating_sub(rows));
+        let room = (area.height - y) as usize;
+        self.scroll = self.scroll.min(list.len().saturating_sub(room));
         let now = store::now();
-        for (n, r) in list.iter().rev().skip(self.scroll).take(rows).enumerate() {
+        for (n, r) in list.iter().rev().skip(self.scroll).take(room).enumerate() {
             let mut spans = vec![
                 Span::styled(format!("{:>7} {} ", speed(r.wpm), cfg.get("unit")), t.text),
                 Span::styled(format!("{:>6.1}%  ", r.accuracy), t.text),
@@ -94,33 +92,28 @@ impl Page {
             if !r.tag.is_empty() {
                 spans.push(Span::styled(format!("  #{}", r.tag), t.accent));
             }
-            let r = Rect { y: area.y + y + n as u16, height: 1, ..area };
-            f.render_widget(Line::from(spans), r);
+            f.render_widget(Line::from(spans), rows(area, y + n as u16, 1));
         }
     }
+}
 
-    fn chart(&self, f: &mut Frame, area: Rect, list: &[&Record], t: &Theme) {
-        let last = &list[list.len().saturating_sub(100)..];
-        let data: Vec<(f64, f64)> =
-            last.iter().enumerate().map(|(i, r)| (i as f64, r.wpm)).collect();
-        let hi = data.iter().map(|p| p.1).fold(0.0, f64::max);
-        let lo = data.iter().map(|p| p.1).fold(hi, f64::min);
-        let (lo, hi) = ((lo / 10.0).floor() * 10.0, ((hi + 1.0) / 10.0).ceil() * 10.0);
-        let label = |v: f64| Span::styled(format!("{v:.0}"), t.dim);
-        let set = Dataset::default()
-            .marker(Marker::Braille)
-            .graph_type(GraphType::Line)
-            .style(t.accent)
-            .data(&data);
-        f.render_widget(
-            Chart::new(vec![set])
-                .x_axis(Axis::default().style(t.dim).bounds([0.0, (data.len() - 1) as f64]))
-                .y_axis(
-                    Axis::default().style(t.dim).bounds([lo, hi]).labels([label(lo), label(hi)]),
-                ),
-            area,
-        );
-    }
+fn chart(f: &mut Frame, area: Rect, list: &[&Record], t: &Theme) {
+    let last = &list[list.len().saturating_sub(100)..];
+    let data: Vec<(f64, f64)> = last.iter().enumerate().map(|(i, r)| (i as f64, r.wpm)).collect();
+    let hi = data.iter().map(|p| p.1).fold(0.0, f64::max);
+    let lo = data.iter().map(|p| p.1).fold(hi, f64::min);
+    let (lo, hi) = ((lo / 10.0).floor() * 10.0, ((hi + 1.0) / 10.0).ceil() * 10.0);
+    f.render_widget(
+        Chart::new(vec![curve(&data, t.accent)])
+            .x_axis(Axis::default().style(t.dim).bounds([0.0, (data.len() - 1) as f64]))
+            .y_axis(
+                Axis::default()
+                    .style(t.dim)
+                    .bounds([lo, hi])
+                    .labels([tick(lo, t.dim), tick(hi, t.dim)]),
+            ),
+        area,
+    );
 }
 
 #[cfg(test)]

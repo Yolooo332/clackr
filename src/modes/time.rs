@@ -42,7 +42,7 @@ impl Mode for Time {
         let mut target = Target::new();
         self.fill(&mut target, rng);
         self.fill(&mut target, rng);
-        Ok(Start { session: Session::new(target, cfg.rules(), true), source: None })
+        Ok(Start::new(Session::new(target, cfg.rules(), true)))
     }
 
     fn on_outcome(&mut self, o: Outcome, s: &mut Session, rng: &mut Rng, _now: Instant) {

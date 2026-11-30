@@ -1,6 +1,6 @@
 //! A paragraph from the internet.
 
-use super::{Ctx, Hud, Info, Mode, Start, word_hud};
+use super::{Ctx, Info, Mode, Start};
 use crate::config::{Topic, Value};
 use crate::content::quotes;
 use crate::content::web::Want;
@@ -50,9 +50,5 @@ impl Mode for Web {
 
     fn wants_web(&self) -> bool {
         self.stand_in
-    }
-
-    fn hud(&self, s: &Session, _now: Instant) -> Hud {
-        word_hud(s)
     }
 }

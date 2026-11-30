@@ -1,7 +1,7 @@
 //! Breach: work through a made-up network one command at a time, before the
 //! trace reaches you.
 
-use super::{Console, Ctx, Entry, Hud, Info, Mode, Start};
+use super::{Console, Ctx, Entry, Hud, Info, Mode, Scene, Start, rank};
 use crate::config::Level;
 use crate::content::missions::{self, Mission};
 use crate::engine::session::{Confidence, StopOnError};
@@ -81,6 +81,11 @@ impl Breach {
         }
     }
 
+    fn trace_at(&self, s: &Session, now: Instant) -> f64 {
+        let more = s.elapsed(now).saturating_sub(self.at).as_secs_f64() * self.rate;
+        (self.trace + more).min(100.0)
+    }
+
     fn show_step(&mut self) {
         let Some(m) = &self.mission else { return };
         let Some(step) = m.steps.get(self.step) else { return };
@@ -150,7 +155,7 @@ impl Mode for Breach {
         self.console.log.push(Entry::Output(String::new()));
         self.mission = Some(m);
         self.show_step();
-        Ok(Start { session, source: None })
+        Ok(Start::new(session))
     }
 
     fn on_outcome(&mut self, o: Outcome, s: &mut Session, _rng: &mut Rng, now: Instant) {
@@ -174,20 +179,21 @@ impl Mode for Breach {
         Some(Duration::from_secs_f64((trace.floor() + 1.0 - trace) / self.rate))
     }
 
-    fn console(&self) -> Option<&Console> {
-        self.mission.is_some().then_some(&self.console)
-    }
-
-    fn trace_at(&self, s: &Session, now: Instant) -> f64 {
-        let more = s.elapsed(now).saturating_sub(self.at).as_secs_f64() * self.rate;
-        (self.trace + more).min(100.0)
+    fn scene(&self, s: &Session, now: Instant) -> Scene<'_> {
+        match self.mission {
+            Some(_) => Scene::Console(&self.console, self.trace_at(s, now)),
+            None => Scene::Text,
+        }
     }
 
     fn verdict(&self, s: &Summary, seed: u64) -> Vec<(&'static str, String)> {
         let Some(m) = &self.mission else { return Vec::new() };
         let rank = match s.failed {
             Some(_) => "none".into(),
-            None => rank(s.wpm / (self.wpm * 2.5), s.accuracy, self.trace).to_string(),
+            None => {
+                let score = score(s.wpm / (self.wpm * 2.5), s.accuracy, self.trace);
+                rank(score, RANKS).to_string()
+            }
         };
         let mut v = vec![
             ("mission", m.title.clone()),
@@ -205,23 +211,18 @@ impl Mode for Breach {
 
     fn hud(&self, _s: &Session, _now: Instant) -> Hud {
         let n = self.mission.as_ref().map_or(1, |m| m.steps.len());
-        Hud { text: format!("{}/{n}", self.step), progress: self.step as f64 / n as f64 }
+        Hud::of(self.step, n)
     }
 }
 
 /// `speed` is 1 at the speed the level is meant for.
-fn rank(speed: f64, accuracy: f64, trace: f64) -> char {
-    let score = 40.0 * (1.0 - trace / 100.0)
+fn score(speed: f64, accuracy: f64, trace: f64) -> f64 {
+    40.0 * (1.0 - trace / 100.0)
         + 30.0 * ((accuracy - 85.0) / 15.0).clamp(0.0, 1.0)
-        + 30.0 * speed.clamp(0.0, 1.0);
-    match score {
-        s if s >= 90.0 => 'S',
-        s if s >= 75.0 => 'A',
-        s if s >= 60.0 => 'B',
-        s if s >= 45.0 => 'C',
-        _ => 'D',
-    }
+        + 30.0 * speed.clamp(0.0, 1.0)
 }
+
+const RANKS: [f64; 4] = [90.0, 75.0, 60.0, 45.0];
 
 #[cfg(test)]
 mod tests {
@@ -360,8 +361,8 @@ mod tests {
 
     #[test]
     fn ranks() {
-        assert_eq!(rank(1.0, 100.0, 0.0), 'S');
-        assert_eq!(rank(1.0, 97.0, 30.0), 'A');
-        assert_eq!(rank(0.0, 50.0, 100.0), 'D');
+        assert_eq!(rank(score(1.0, 100.0, 0.0), RANKS), 'S');
+        assert_eq!(rank(score(1.0, 97.0, 30.0), RANKS), 'A');
+        assert_eq!(rank(score(0.0, 50.0, 100.0), RANKS), 'D');
     }
 }

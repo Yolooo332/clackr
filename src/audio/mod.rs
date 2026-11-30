@@ -44,13 +44,17 @@ pub struct Shared {
 }
 
 impl Shared {
-    #[allow(dead_code)]
+    fn fail(&self, why: String) {
+        if let Ok(mut p) = self.problem.lock() {
+            *p = Some(why);
+        }
+    }
+
     fn stopping(&self) -> bool {
         self.stop.load(Ordering::Relaxed)
     }
 
     /// The sound heard at `at` is this far in.
-    #[allow(dead_code)]
     fn heard(&self, at: Instant, pos: Duration) {
         let Some(new) = at.checked_sub(pos) else { return };
         let Ok(mut began) = self.began.lock() else { return };
@@ -82,7 +86,6 @@ pub struct Feed {
     level: f32,
 }
 
-#[allow(dead_code)]
 impl Feed {
     fn rate(&self) -> u32 {
         self.source.rate()
@@ -115,21 +118,17 @@ impl Player {
     /// `volume` is 0 to 100.
     pub fn start(source: Box<dyn Source>, volume: u32) -> Self {
         let shared = Arc::new(Shared::default());
-        let (theirs, stop) = (shared.clone(), shared.clone());
         // Loudness is heard roughly as the square.
         let volume = (volume.min(100) as f32 / 100.0).powi(2);
+        let theirs = shared.clone();
         let feed = Feed { source, shared: theirs.clone(), volume, level: 1.0 };
         let run = move || {
-            if let Err(e) = system::play(feed, &theirs)
-                && let Ok(mut p) = theirs.problem.lock()
-            {
-                *p = Some(e);
+            if let Err(e) = system::play(feed, &theirs) {
+                theirs.fail(e);
             }
         };
-        if std::thread::Builder::new().name("audio".into()).spawn(run).is_err()
-            && let Ok(mut p) = stop.problem.lock()
-        {
-            *p = Some("no thread for sound".into());
+        if std::thread::Builder::new().name("audio".into()).spawn(run).is_err() {
+            shared.fail("no thread for sound".into());
         }
         Self { shared }
     }

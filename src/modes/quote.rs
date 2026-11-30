@@ -1,9 +1,8 @@
 //! A passage from a book.
 
-use super::{Ctx, Hud, Info, Mode, Start, word_hud};
+use super::{Ctx, Info, Mode, Start};
 use crate::content::quotes;
 use crate::engine::{Session, Target};
-use std::time::Instant;
 
 pub const INFO: Info = Info {
     id: "quote",
@@ -22,9 +21,5 @@ impl Mode for Quote {
             session: Session::new(Target::prose(q.text), cfg.rules(), false),
             source: Some(format!("{}, {}", q.author, q.title)),
         })
-    }
-
-    fn hud(&self, s: &Session, _now: Instant) -> Hud {
-        word_hud(s)
     }
 }

@@ -1,9 +1,8 @@
 //! Text supplied by the user.
 
-use super::{Ctx, Hud, Info, Mode, Start, word_hud};
+use super::{Ctx, Info, Mode, Start};
 use crate::content::clean;
 use crate::engine::{Session, Target};
-use std::time::Instant;
 
 pub const INFO: Info = Info {
     id: "custom",
@@ -31,10 +30,6 @@ impl Mode for Custom {
         if target.is_empty() {
             return Err("that text is empty".into());
         }
-        Ok(Start { session: Session::new(target, cfg.rules(), false), source: None })
-    }
-
-    fn hud(&self, s: &Session, _now: Instant) -> Hud {
-        word_hud(s)
+        Ok(Start::new(Session::new(target, cfg.rules(), false)))
     }
 }

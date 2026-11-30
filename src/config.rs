@@ -7,8 +7,10 @@ use std::path::{Path, PathBuf};
 pub trait Value: Sized + PartialEq {
     fn parse(s: &str) -> Option<Self>;
     fn show(&self) -> String;
-    /// Values to step through in the UI.
-    fn choices() -> &'static [&'static str];
+    /// Values to step through in the UI; none if it is free-form.
+    fn choices() -> &'static [&'static str] {
+        &[]
+    }
 }
 
 impl Value for bool {
@@ -34,9 +36,6 @@ impl Value for String {
     fn show(&self) -> String {
         self.clone()
     }
-    fn choices() -> &'static [&'static str] {
-        &[]
-    }
 }
 
 impl Value for u32 {
@@ -45,9 +44,6 @@ impl Value for u32 {
     }
     fn show(&self) -> String {
         self.to_string()
-    }
-    fn choices() -> &'static [&'static str] {
-        &[]
     }
 }
 
@@ -102,6 +98,19 @@ pub enum QuoteLength {
     Huge,
 }
 choice!(QuoteLength { Any = "any", Short = "short", Medium = "medium", Long = "long", Huge = "huge" });
+
+impl QuoteLength {
+    /// Whether `n` characters are this length, given where medium, long and huge begin.
+    pub fn fits(self, n: usize, [medium, long, huge]: [usize; 3]) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Short => n < medium,
+            Self::Medium => (medium..long).contains(&n),
+            Self::Long => (long..huge).contains(&n),
+            Self::Huge => n >= huge,
+        }
+    }
+}
 
 /// What web paragraphs are about.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -244,9 +253,6 @@ impl Value for Limit {
     fn show(&self) -> String {
         if self.0 == 0 { "off".into() } else { self.0.to_string() }
     }
-    fn choices() -> &'static [&'static str] {
-        &[]
-    }
 }
 
 /// A time that can be negative.
@@ -259,9 +265,6 @@ impl Value for Millis {
     }
     fn show(&self) -> String {
         self.0.to_string()
-    }
-    fn choices() -> &'static [&'static str] {
-        &[]
     }
 }
 
@@ -491,13 +494,33 @@ impl Config {
 
     pub fn save(&self) -> std::io::Result<()> {
         let Some(path) = path() else { return Ok(()) };
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+        crate::store::replace(&path, &self.to_toml())
+    }
+}
+
+/// Writes settings changed inside the app, but not this run's options.
+pub struct Persist {
+    /// What is in the file.
+    pub saved: Config,
+    /// What the app started with.
+    pub started: Config,
+}
+
+impl Persist {
+    pub fn save(&mut self, now: &Config) -> std::io::Result<()> {
+        let mut next = self.saved.clone();
+        for s in SETTINGS {
+            let v = (s.get)(now);
+            if v != (s.get)(&self.started) {
+                (s.set)(&mut next, &v);
+            }
         }
-        // Rename so a crash never leaves half a file.
-        let tmp = path.with_extension("toml.tmp");
-        std::fs::write(&tmp, self.to_toml())?;
-        std::fs::rename(tmp, path)
+        if next != self.saved {
+            next.save()?;
+            self.saved = next;
+            self.started = now.clone();
+        }
+        Ok(())
     }
 }
 

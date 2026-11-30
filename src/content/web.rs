@@ -1,9 +1,10 @@
 //! Passages from the internet, kept in a cache so a test never waits for one.
 
 use crate::config::{Config, QuoteLength, Topic};
+use crate::store;
 use fastrand::Rng;
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
@@ -30,7 +31,7 @@ impl Want {
     }
 
     fn fits(self, p: &Passage) -> bool {
-        p.topic == self.topic && fits(p, self.len)
+        p.topic == self.topic && self.len.fits(p.text.len(), LENGTHS)
     }
 }
 
@@ -48,6 +49,7 @@ pub trait Source: Send + Sync {
     fn fetch(&self, topic: Topic) -> Fetched;
 }
 
+const LENGTHS: [usize; 3] = [250, 450, 700];
 /// Fetch more when fewer than this are left of a topic.
 const LOW: usize = 20;
 /// Fetch more when fewer than this have the length asked for.
@@ -77,17 +79,6 @@ pub struct Pool {
     pub problem: Option<String>,
 }
 
-fn fits(p: &Passage, len: QuoteLength) -> bool {
-    let n = p.text.len();
-    match len {
-        QuoteLength::Any => true,
-        QuoteLength::Short => n < 250,
-        QuoteLength::Medium => (250..450).contains(&n),
-        QuoteLength::Long => (450..700).contains(&n),
-        QuoteLength::Huge => n >= 700,
-    }
-}
-
 impl Pool {
     /// Does nothing until the first passage is asked for.
     pub fn open(dir: Option<PathBuf>, source: Option<Arc<dyn Source>>) -> Self {
@@ -115,7 +106,7 @@ impl Pool {
             .trim()
             .parse::<u64>()
             .ok()
-            .and_then(|t| t.checked_sub(crate::store::now()))
+            .and_then(|t| t.checked_sub(store::now()))
             .map(|s| Duration::from_secs(s).min(MAX_BACKOFF))
             .filter(|d| !d.is_zero());
         self.not_before = wait.map(|w| Instant::now() + w);
@@ -199,7 +190,7 @@ impl Pool {
                     FetchError::Wait(d) => {
                         self.problem = Some("the server is busy".into());
                         let d = d.max(back).min(MAX_BACKOFF);
-                        self.write(WAIT, &(crate::store::now() + d.as_secs()).to_string());
+                        self.write(WAIT, &(store::now() + d.as_secs()).to_string());
                         d
                     }
                     FetchError::Failed(why) => {
@@ -234,7 +225,7 @@ impl Pool {
             self.fetching = Some((want.topic, rx));
             self.not_before = Some(now + GAP);
             // Kept for the next run too. Rounded up: the file has whole seconds.
-            self.write(WAIT, &(crate::store::now() + GAP.as_secs() + 1).to_string());
+            self.write(WAIT, &(store::now() + GAP.as_secs() + 1).to_string());
         }
     }
 
@@ -262,19 +253,12 @@ impl Pool {
     /// The cache can always be fetched again, so failing to write it is not an error.
     fn write(&self, name: &str, text: &str) {
         let Some(dir) = &self.dir else { return };
-        let _ = write_in(dir, name, text);
+        let _ = store::replace(&dir.join(name), text);
     }
 }
 
 const FILE: &str = "web.jsonl";
 const WAIT: &str = "web-wait";
-
-fn write_in(dir: &Path, name: &str, text: &str) -> std::io::Result<()> {
-    std::fs::create_dir_all(dir)?;
-    let tmp = dir.join(format!("{name}.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, text)?;
-    std::fs::rename(tmp, dir.join(name))
-}
 
 /// Everything in it can be typed on any keyboard, and it is a sensible size.
 pub fn usable(text: &str) -> bool {
@@ -284,6 +268,7 @@ pub fn usable(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     const ANY: Want = Want { topic: Topic::Random, len: QuoteLength::Any };

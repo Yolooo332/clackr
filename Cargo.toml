@@ -9,7 +9,7 @@ repository = "https://github.com/Yolooo332/clackr"
 keywords = ["typing", "tui", "terminal", "wpm", "game"]
 categories = ["command-line-utilities", "games"]
 readme = "README.md"
-exclude = ["/.github", "/docs", "/tools", "/install.sh", "/install.ps1", "/src/snapshots"]
+exclude = ["/.github", "/docs", "/tools", "/install.sh", "/install.ps1", "/src/app/snapshots"]
 
 [dependencies]
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }

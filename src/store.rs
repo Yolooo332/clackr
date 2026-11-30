@@ -1,9 +1,9 @@
 //! Results kept between runs, one JSON object per line.
 
 use serde::{Deserialize, Serialize};
-use std::fs::OpenOptions;
+use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -26,6 +26,19 @@ pub fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
+fn make_folder_of(path: &Path) -> io::Result<()> {
+    path.parent().map_or(Ok(()), fs::create_dir_all)
+}
+
+/// Write a whole file. A crash, or another copy doing the same, never leaves half of one.
+pub fn replace(path: &Path, text: &str) -> io::Result<()> {
+    make_folder_of(path)?;
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(format!(".{}.tmp", std::process::id()));
+    fs::write(&tmp, text)?;
+    fs::rename(tmp, path)
+}
+
 #[derive(Default)]
 pub struct History {
     pub records: Vec<Record>,
@@ -37,7 +50,7 @@ pub struct History {
 impl History {
     /// Lines that cannot be read are skipped, never removed.
     pub fn open(path: PathBuf) -> Self {
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let text = fs::read_to_string(&path).unwrap_or_default();
         Self {
             records: text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect(),
             torn: !text.is_empty() && !text.ends_with('\n'),
@@ -47,9 +60,7 @@ impl History {
 
     pub fn add(&mut self, r: Record) -> io::Result<()> {
         if let Some(path) = &self.path {
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
+            make_folder_of(path)?;
             let mut line = String::new();
             if std::mem::take(&mut self.torn) {
                 line.push('\n');

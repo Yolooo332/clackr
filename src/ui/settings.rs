@@ -1,5 +1,6 @@
 //! Every setting on one screen.
 
+use super::rows;
 use super::theme::Theme;
 use crate::config::{Config, SETTINGS, Setting};
 use ratatui::Frame;
@@ -53,12 +54,12 @@ impl Settings {
             ]));
         }
         // Two rows at the bottom explain the selected setting.
-        let rows = area.height as usize - 2;
-        let top = at.saturating_sub(rows / 2).min(lines.len().saturating_sub(rows));
-        for (n, l) in lines.into_iter().skip(top).take(rows).enumerate() {
-            f.render_widget(l, Rect { y: area.y + n as u16, height: 1, ..area });
+        let room = area.height as usize - 2;
+        let top = at.saturating_sub(room / 2).min(lines.len().saturating_sub(room));
+        for (n, l) in lines.into_iter().skip(top).take(room).enumerate() {
+            f.render_widget(l, rows(area, n as u16, 1));
         }
         let help = Line::styled(self.selected().help, t.dim);
-        f.render_widget(help, Rect { y: area.y + area.height - 1, height: 1, ..area });
+        f.render_widget(help, rows(area, area.height - 1, 1));
     }
 }

@@ -1,14 +1,13 @@
 //! Code snippets and the small lexer that colors them.
 
-use crate::config;
 use crate::content::clean;
+use crate::content::pack::{Pack, bundled};
 use crate::engine::Class;
 use fastrand::Rng;
 use std::borrow::Cow;
 
 struct Lang {
     name: &'static str,
-    text: &'static str,
     /// Columns per Tab.
     tab: usize,
     /// Starts a comment that runs to the end of the line.
@@ -22,7 +21,6 @@ macro_rules! lang {
     ($name:literal, $tab:literal, $comment:literal, $quotes:literal, $keywords:literal) => {
         Lang {
             name: $name,
-            text: include_str!(concat!("../../data/code/", $name, ".txt")),
             tab: $tab,
             comment: $comment,
             quotes: $quotes,
@@ -94,12 +92,17 @@ static LANGS: &[Lang] = &[
     },
 ];
 
-/// Bundled languages, then the user's own (`code/NAME.txt`).
-pub fn names() -> Vec<String> {
-    let mut v: Vec<String> = LANGS.iter().map(|l| l.name.to_string()).collect();
-    v.extend(config::user_files("code", "txt"));
-    v
-}
+/// The user's own can be any source file.
+pub static PACK: Pack = Pack {
+    what: "code for",
+    folder: "code",
+    ext: "txt",
+    bundled: bundled!(
+        "code",
+        "txt",
+        ["rust", "python", "typescript", "go", "c", "java", "bash", "sql"]
+    ),
+};
 
 fn lang(name: &str) -> Option<&'static Lang> {
     LANGS.iter().find(|l| l.name == name)
@@ -143,13 +146,9 @@ pub struct Picked {
 
 /// Up to `n` different snippets, in a row.
 pub fn pick(name: &str, n: usize, rng: &mut Rng) -> Result<Picked, String> {
-    let bundled = lang(name);
-    let text: Cow<'static, str> = match bundled {
-        Some(l) => Cow::Borrowed(l.text),
-        None => Cow::Owned(clean(
-            &config::user_file("code", name, "txt")
-                .ok_or_else(|| format!("no code for `{name}`"))?,
-        )),
+    let text = match PACK.get(name)? {
+        Cow::Owned(text) => Cow::Owned(clean(&text)),
+        text => text,
     };
     let mut list = parse(&text);
     if list.is_empty() {
@@ -165,7 +164,7 @@ pub fn pick(name: &str, n: usize, rng: &mut Rng) -> Result<Picked, String> {
         }
     }
     let titles: Vec<&str> = list.iter().map(|s| s.title).filter(|t| !t.is_empty()).collect();
-    let classes = lex(&code, bundled);
+    let classes = lex(&code, lang(name));
     let titles = titles.join(", ");
     Ok(Picked { titles: format!("{name}: {titles}").trim_end_matches(": ").into(), code, classes })
 }
@@ -257,7 +256,7 @@ mod tests {
     #[test]
     fn every_language_is_typeable_and_fits() {
         for l in LANGS {
-            let list = parse(l.text);
+            let list = parse(PACK.bundled(l.name).unwrap());
             assert_eq!(list.len(), 25, "{}", l.name);
             for s in list {
                 assert!(!s.title.is_empty());
@@ -311,7 +310,7 @@ mod tests {
     #[test]
     fn lexing_never_panics() {
         for l in LANGS {
-            let t = format!("{}\u{e9}\u{6f22}'\"`\\", l.text);
+            let t = format!("{}\u{e9}\u{6f22}'\"`\\", PACK.bundled(l.name).unwrap());
             for (i, _) in t.char_indices().step_by(97) {
                 assert_eq!(lex(&t[i..], Some(l)).len(), t.len() - i);
                 assert_eq!(lex(&t[..i], Some(l)).len(), i);

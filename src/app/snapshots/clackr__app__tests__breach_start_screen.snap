@@ -1,5 +1,5 @@
 ---
-source: src/app.rs
+source: src/app/tests.rs
 expression: "screen(&mut breach(&[]), 84, 24, Instant::now())"
 ---
 "                                                                                    "
@@ -24,5 +24,5 @@ expression: "screen(&mut breach(&[]), 84, 24, Instant::now())"
 "                                                                                    "
 "                                                                                    "
 "                                                                                    "
-"         ←→ level   shift+←→ mission   ↑↓ mode   ctrl+p commands   esc quit         "
+"    ←→ level   shift+←→ mission   ↑↓ mode   tab new   ctrl+p commands   esc quit    "
 "                                                                                    "

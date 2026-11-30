@@ -1,5 +1,6 @@
 //! A shell session: what happened so far, and the command being typed.
 
+use super::put;
 use super::theme::Theme;
 use super::typing::{View, cell_width};
 use crate::modes::{Console, Entry};
@@ -79,12 +80,8 @@ pub fn render(c: &Console, v: &View, area: Rect, buf: &mut Buffer) -> Option<Pos
     // A command taller than the screen shows the part with the cursor.
     let skip = cursor.map_or(0, |c| (c.1 + 1).saturating_sub(area.bottom() - y));
     walk(c, v, area.width, &mut |(x, dy), ch, style| {
-        if dy >= skip
-            && y + (dy - skip) < area.bottom()
-            && x < area.width
-            && let Some(cell) = buf.cell_mut((area.x + x, y + (dy - skip)))
-        {
-            cell.set_char(ch).set_style(style);
+        if dy >= skip {
+            put(buf, area, (x, y - area.y + dy - skip), ch, style);
         }
     });
     let (x, dy) = cursor?;

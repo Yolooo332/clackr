@@ -1,12 +1,12 @@
 ---
-source: src/app.rs
-expression: "screen(&mut a, 84, 16, now)"
+source: src/app/tests.rs
+expression: "screen(&mut app(&[]), 84, 16, Instant::now())"
 ---
 "                                                                                    "
+"    clackr  ember                                                                   "
+"    time  words  quote  web  code  breach  cadence  zen  custom                     "
 "                                                                                    "
-"                                                                                    "
-"                                                                                    "
-"    17/50   120 wpm                                                                 "
+"    15  30  60  120                                                                 "
 "                                                                                    "
 "    left has most was eyes any oh before while been no soon put eyes himself        "
 "    those door same if take such how has door hands of white turned to our so       "
@@ -16,5 +16,5 @@ expression: "screen(&mut a, 84, 16, now)"
 "                                                                                    "
 "                                                                                    "
 "                                                                                    "
-"                                                                                    "
+"             ←→ length   ↑↓ mode   tab new   ctrl+p commands   esc quit             "
 "                                                                                    "

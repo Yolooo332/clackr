@@ -272,8 +272,8 @@ impl Session {
         want == got || (self.rules.lazy && fold(want) == got)
     }
 
-    /// Word `i` as typed so far equals its target.
-    fn exact(&self, i: usize) -> bool {
+    /// Word `i` as typed so far is right and complete.
+    pub fn exact(&self, i: usize) -> bool {
         let (want, got) = (self.target.word(i), self.typed(i));
         want.len() == got.len() && want.iter().zip(got).all(|(w, g)| self.matches(*w, *g))
     }
@@ -358,10 +358,7 @@ impl Session {
                         return Outcome::Ignored;
                     }
                     self.words.pop();
-                    self.cur -= 1;
-                    let st = &mut self.words[self.cur];
-                    st.done = false;
-                    st.correct = false;
+                    self.reopen_previous();
                     self.target.words[self.cur].sep = Sep::Space;
                 }
                 if key == Key::DeleteWord {
@@ -440,17 +437,20 @@ impl Session {
         self.on_separator(now)
     }
 
+    /// The character that comes next.
+    fn due(&self) -> char {
+        let w = self.target.words[self.cur];
+        match (self.target.word(self.cur).get(self.words[self.cur].typed as usize), w.sep) {
+            (Some(c), _) => *c,
+            (None, Sep::Space) => ' ',
+            (None, Sep::Newline) => '\n',
+        }
+    }
+
     /// Space where Enter was due, or the reverse. Counted, never inserted.
     fn wrong_separator(&mut self, now: Instant) -> Outcome {
         self.start(now);
-        let w = self.target.words[self.cur];
-        let n = self.words[self.cur].typed;
-        let want = match (n < w.len, w.sep) {
-            (true, _) => self.target.chars[(w.start + n as u32) as usize],
-            (_, Sep::Space) => ' ',
-            (_, Sep::Newline) => '\n',
-        };
-        self.record(now, false, want);
+        self.record(now, false, self.due());
         if self.rules.difficulty == Difficulty::Master {
             return self.fail(Fail::WrongKey, now);
         }
@@ -460,17 +460,8 @@ impl Session {
     fn on_separator(&mut self, now: Instant) -> Outcome {
         self.start(now);
         let correct = self.exact(self.cur);
-        let w = self.target.words[self.cur];
-        let n = self.words[self.cur].typed;
-        let want = if n < w.len {
-            self.target.chars[(w.start + n as u32) as usize]
-        } else if w.sep == Sep::Newline {
-            '\n'
-        } else {
-            ' '
-        };
         // Submitting a word that still has errors is itself a wrong key.
-        self.record(now, correct, want);
+        self.record(now, correct, self.due());
         if !correct {
             if self.rules.difficulty == Difficulty::Master {
                 return self.fail(Fail::WrongKey, now);
@@ -497,11 +488,6 @@ impl Session {
             }
             self.submit(now);
         }
-    }
-
-    /// Word `i` as typed so far is right and complete.
-    pub fn is_exact(&self, i: usize) -> bool {
-        self.exact(i)
     }
 
     fn submit(&mut self, now: Instant) -> Outcome {
@@ -546,6 +532,10 @@ impl Session {
 
     fn go_back(&mut self) {
         self.words[self.cur].typed = 0;
+        self.reopen_previous();
+    }
+
+    fn reopen_previous(&mut self) {
         self.cur -= 1;
         let st = &mut self.words[self.cur];
         st.done = false;
@@ -597,11 +587,8 @@ impl Session {
                     good += typed + sep;
                 }
             } else {
-                let ok = self
-                    .typed(i)
-                    .iter()
-                    .zip(self.target.word(i))
-                    .all(|(g, t)| self.matches(*t, *g));
+                let mut pairs = self.target.word(i).iter().zip(self.typed(i));
+                let ok = pairs.all(|(w, g)| self.matches(*w, *g));
                 if ok && typed > 0 && st.typed <= w.len {
                     good += typed;
                 }
@@ -616,10 +603,6 @@ impl Session {
             return 100.0;
         }
         self.hits as f64 * 100.0 / self.presses as f64
-    }
-
-    pub fn errors(&self) -> u32 {
-        self.presses - self.hits
     }
 
     pub fn presses(&self) -> u32 {
@@ -884,7 +867,7 @@ mod tests {
         assert_eq!(s.typed(1), [' ', ' ', ' ', ' ']);
         assert_eq!(feed(&mut s, "b"), Outcome::Finished);
         // Filled indent earns nothing: "a:" + newline + "b".
-        assert_eq!(s.summary(Instant::now()).chars, 4);
+        assert_eq!(s.counted().0, 4);
     }
 
     #[test]

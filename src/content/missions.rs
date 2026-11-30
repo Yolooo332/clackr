@@ -3,35 +3,30 @@
 //! Everything here is made up. Addresses come only from private and
 //! documentation ranges, names only from `.test`, and nothing is ever run.
 
-use crate::config;
+use crate::content::pack::{Pack, bundled};
 use crate::content::{clean, without_romanian};
 use fastrand::Rng;
 use serde::Deserialize;
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-macro_rules! bundled {
-    ($($n:literal),+ $(,)?) => {
-        &[$(($n, include_str!(concat!("../../data/breach/", $n, ".toml")))),+]
-    };
-}
-
-const BUNDLED: &[(&str, &str)] = bundled![
-    "paper_lantern",
-    "cold_relay",
-    "glass_harbor",
-    "night_ferry",
-    "tin_orchard",
-    "slow_comet",
-];
+static PACK: Pack = Pack {
+    what: "mission",
+    folder: "breach",
+    ext: "toml",
+    bundled: bundled!(
+        "breach",
+        "toml",
+        ["paper_lantern", "cold_relay", "glass_harbor", "night_ferry", "tin_orchard", "slow_comet"]
+    ),
+};
 
 /// Any of the bundled missions.
 pub const RANDOM: &str = "random";
 
 pub fn names() -> Vec<String> {
-    let mut v = vec![RANDOM.to_string()];
-    v.extend(BUNDLED.iter().map(|(n, _)| n.to_string()));
-    v.extend(config::user_files("breach", "toml"));
+    let mut v = PACK.names();
+    v.insert(0, RANDOM.into());
     v
 }
 
@@ -87,13 +82,10 @@ const MAX_CMD: usize = 200;
 
 /// Build a mission. `level` is 1 to 3.
 pub fn build(name: &str, level: u8, rng: &mut Rng) -> Result<Mission, String> {
-    let name = if name == RANDOM { BUNDLED[rng.usize(..BUNDLED.len())].0 } else { name };
-    let text: Cow<'static, str> = match BUNDLED.iter().find(|(n, _)| *n == name) {
-        Some((_, t)) => Cow::Borrowed(*t),
-        None => Cow::Owned(without_romanian(
-            config::user_file("breach", name, "toml")
-                .ok_or_else(|| format!("no mission `{name}`"))?,
-        )),
+    let name = if name == RANDOM { PACK.bundled[rng.usize(..PACK.bundled.len())].0 } else { name };
+    let text = match PACK.get(name)? {
+        Cow::Owned(text) => Cow::Owned(without_romanian(text)),
+        text => text,
     };
     fill(&text, level, rng).map_err(|e| format!("mission `{name}`: {e}"))
 }
@@ -289,7 +281,7 @@ mod tests {
     use std::net::Ipv4Addr;
 
     fn all() -> impl Iterator<Item = (&'static str, &'static str, u8)> {
-        BUNDLED.iter().flat_map(|(n, t)| (1..=3).map(move |l| (*n, *t, l)))
+        PACK.bundled.iter().flat_map(|(n, t)| (1..=3).map(move |l| (*n, *t, l)))
     }
 
     /// Dotted quads in `s`.
@@ -318,7 +310,8 @@ mod tests {
 
     #[test]
     fn ten_thousand_seeds_are_safe_and_typeable() {
-        let list: Vec<Template> = BUNDLED.iter().map(|(_, t)| toml::from_str(t).unwrap()).collect();
+        let list: Vec<Template> =
+            PACK.bundled.iter().map(|(_, t)| toml::from_str(t).unwrap()).collect();
         for seed in 0..10_000u64 {
             let level = 1 + (seed % 3) as u8;
             let t = &list[seed as usize / 3 % list.len()];
@@ -414,7 +407,7 @@ mod tests {
 
     #[test]
     fn harder_levels_are_longer() {
-        for (n, text) in BUNDLED {
+        for (n, text) in PACK.bundled {
             let len = |l| fill(text, l, &mut Rng::with_seed(1)).unwrap().steps.len();
             assert!(len(1) >= 7 && len(1) < len(2) && len(2) < len(3), "{n}");
         }

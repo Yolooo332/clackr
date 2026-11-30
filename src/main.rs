@@ -1,5 +1,5 @@
-use clackr::app::{App, Persist};
-use clackr::config::{self, Config, SETTINGS};
+use clackr::app::App;
+use clackr::config::{self, Config, Persist, SETTINGS};
 use clackr::content::{code, missions, tracks};
 use clackr::ui::term::{self, FrameWriter};
 use clackr::ui::theme::{self, Depth};
@@ -101,7 +101,7 @@ fn place(cfg: &mut Config, m: &modes::Info, v: &str) -> Result<(), String> {
     for key in m.amounts {
         // Any text is valid for these, so check that there is such a thing.
         let names = match *key {
-            "code_language" => code::names(),
+            "code_language" => code::PACK.names(),
             "mission" => missions::names(),
             "track" => tracks::names(),
             _ => Vec::new(),

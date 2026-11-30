@@ -1,5 +1,6 @@
 //! The text being typed.
 
+use super::put;
 use super::theme::Theme;
 use crate::config::{Config, Highlight, Tape, Typos};
 use crate::engine::{Class, Sep, Session};
@@ -57,10 +58,6 @@ impl Layout {
             }
         }
         self.lines = y + u32::from(x > 0);
-    }
-
-    pub fn lines(&self) -> u32 {
-        self.lines
     }
 
     fn line_of(&self, word: usize) -> u32 {
@@ -183,11 +180,8 @@ impl View<'_> {
                 if i == cur && k == typed {
                     cursor = Some(at);
                 }
-                if at.1 < top || at.1 >= bottom {
-                    continue;
-                }
-                if let Some(cell) = buf.cell_mut((area.x + at.0, area.y + (at.1 - top) as u16)) {
-                    cell.set_char(c).set_style(style);
+                if (top..bottom).contains(&at.1) {
+                    put(buf, area, (at.0, (at.1 - top) as u16), c, style);
                 }
             }
             if y >= top
@@ -243,11 +237,8 @@ impl View<'_> {
                     (if nl { '↵' } else { ' ' }, style)
                 };
                 let cw = cell_width(c) as i32;
-                if x >= 0
-                    && x + cw <= w
-                    && let Some(cell) = buf.cell_mut((area.x + x as u16, area.y))
-                {
-                    cell.set_char(c).set_style(style);
+                if x >= 0 && x + cw <= w {
+                    put(buf, area, (x as u16, 0), c, style);
                 }
                 x += cw;
             }

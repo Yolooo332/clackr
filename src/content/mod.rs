@@ -2,6 +2,7 @@
 
 pub mod code;
 pub mod missions;
+pub mod pack;
 pub mod quotes;
 pub mod tracks;
 pub mod web;

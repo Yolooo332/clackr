@@ -17,19 +17,11 @@ fn parse(line: &'static str) -> Option<Quote> {
     Some(Quote { author: f.next()?, title: f.next()?, text: f.next()? })
 }
 
-fn fits(q: &Quote, len: QuoteLength) -> bool {
-    let n = q.text.len();
-    match len {
-        QuoteLength::Any => true,
-        QuoteLength::Short => n < 100,
-        QuoteLength::Medium => (100..250).contains(&n),
-        QuoteLength::Long => (250..450).contains(&n),
-        QuoteLength::Huge => n >= 450,
-    }
-}
+const LENGTHS: [usize; 3] = [100, 250, 450];
 
 pub fn pick(len: QuoteLength, rng: &mut Rng) -> Option<Quote> {
-    let all: Vec<Quote> = ENGLISH.lines().filter_map(parse).filter(|q| fits(q, len)).collect();
+    let fits = |q: &Quote| len.fits(q.text.len(), LENGTHS);
+    let all: Vec<Quote> = ENGLISH.lines().filter_map(parse).filter(fits).collect();
     (!all.is_empty()).then(|| all[rng.usize(0..all.len())])
 }
 

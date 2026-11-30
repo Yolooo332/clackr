@@ -1,8 +1,7 @@
 //! Drill the words missed in the last test. Reached from the results screen.
 
-use super::{Ctx, Hud, Info, Mode, Start, word_hud};
+use super::{Ctx, Info, Mode, Start};
 use crate::engine::{Sep, Session, Target};
-use std::time::Instant;
 
 pub const INFO: Info = Info {
     id: "practice",
@@ -29,10 +28,6 @@ impl Mode for Practice {
                 target.push(w, 0, Sep::Space);
             }
         }
-        Ok(Start { session: Session::new(target, cfg.rules(), false), source: None })
-    }
-
-    fn hud(&self, s: &Session, _now: Instant) -> Hud {
-        word_hud(s)
+        Ok(Start::new(Session::new(target, cfg.rules(), false)))
     }
 }

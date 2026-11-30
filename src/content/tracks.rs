@@ -4,20 +4,23 @@ use crate::audio::synth::{Chord, Music, Synth, Tone};
 use crate::audio::{self, Source};
 use crate::config::{self, Config, Level};
 use crate::content::clean;
+use crate::content::pack::{Pack, bundled};
 use crate::content::words::Generator;
 use fastrand::Rng;
 use serde::Deserialize;
 use std::ops::Range;
 use std::path::PathBuf;
 
-macro_rules! bundled {
-    ($($n:literal),+ $(,)?) => {
-        &[$(($n, include_str!(concat!("../../data/cadence/", $n, ".toml")))),+]
-    };
-}
-
-const BUNDLED: &[(&str, &str)] =
-    bundled!["paper_boats", "slow_lamps", "small_hours", "kiln_light", "noapte_buna"];
+pub static PACK: Pack = Pack {
+    what: "track",
+    folder: "cadence",
+    ext: "toml",
+    bundled: bundled!(
+        "cadence",
+        "toml",
+        ["paper_boats", "slow_lamps", "small_hours", "kiln_light", "noapte_buna"]
+    ),
+};
 
 /// Words from the list, to a click.
 pub const METRONOME: &str = "metronome";
@@ -26,9 +29,8 @@ pub const METRONOME: &str = "metronome";
 const SOUND: &[&str] = &["mp3", "wav"];
 
 pub fn names() -> Vec<String> {
-    let mut v: Vec<String> = BUNDLED.iter().map(|(n, _)| n.to_string()).collect();
-    v.push(METRONOME.into());
-    v.extend(config::user_files("cadence", "toml"));
+    let mut v = PACK.names();
+    v.insert(PACK.bundled.len(), METRONOME.into());
     v.extend(config::user_files("songs", "lrc"));
     v
 }
@@ -109,9 +111,7 @@ pub fn build(cfg: &Config, rng: &mut Rng) -> Result<Chart, String> {
     let name = cfg.track.as_str();
     let mut chart = if name == METRONOME {
         metronome(cfg, rng)?
-    } else if let Some((_, t)) = BUNDLED.iter().find(|(n, _)| *n == name) {
-        from_toml(t, cfg.cadence_level).map_err(|e| format!("track `{name}`: {e}"))?
-    } else if let Some(t) = config::user_file("cadence", name, "toml") {
+    } else if let Ok(t) = PACK.get(name) {
         from_toml(&t, cfg.cadence_level).map_err(|e| format!("track `{name}`: {e}"))?
     } else if let Some(t) = config::user_file("songs", name, "lrc") {
         let sound = SOUND.iter().find_map(|e| config::user_path("songs", name, e));
@@ -437,7 +437,7 @@ mod tests {
 
     #[test]
     fn every_track_is_sound() {
-        for (name, _) in BUNDLED.iter().chain([&(METRONOME, "")]) {
+        for (name, _) in PACK.bundled.iter().chain([&(METRONOME, "")]) {
             let mut before = 0.0;
             for level in ["easy", "normal", "hard"] {
                 let c = chart(name, level);
@@ -464,7 +464,7 @@ mod tests {
 
     #[test]
     fn bundled_music_is_loud_enough_and_never_too_loud() {
-        for (name, _) in BUNDLED {
+        for (name, _) in PACK.bundled {
             let mut s = chart(name, "normal").sound.open().unwrap().unwrap();
             // Past the quiet start.
             let mut v = vec![0i16; 44_100 * 2 * 30];

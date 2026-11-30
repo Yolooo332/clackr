@@ -30,8 +30,6 @@ pub struct Summary {
     pub accuracy: f64,
     /// 0 to 100; 100 is a perfectly even pace.
     pub consistency: f64,
-    /// Characters that counted towards speed.
-    pub chars: u32,
     pub presses: u32,
     pub errors: u32,
     pub samples: Vec<Sample>,
@@ -68,7 +66,6 @@ pub fn summarize(i: Input) -> Summary {
         raw: per_minute(i.all, i.elapsed),
         accuracy: i.accuracy,
         consistency: consistency(&raws),
-        chars: i.good,
         presses: i.presses,
         errors: i.presses - i.hits,
         missed_keys: missed(i.keys),

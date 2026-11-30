@@ -1,9 +1,8 @@
 //! Code, line by line.
 
-use super::{Ctx, Hud, Info, Mode, Start, word_hud};
+use super::{Ctx, Info, Mode, Start};
 use crate::content::code;
 use crate::engine::{Session, Target};
-use std::time::Instant;
 
 pub const INFO: Info = Info {
     id: "code",
@@ -24,9 +23,5 @@ impl Mode for Code {
 
     fn lines(&self) -> u16 {
         14
-    }
-
-    fn hud(&self, s: &Session, _now: Instant) -> Hud {
-        word_hud(s)
     }
 }

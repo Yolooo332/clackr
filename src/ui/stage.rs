@@ -3,6 +3,7 @@
 
 use super::theme::Theme;
 use super::typing::{View, cell_width};
+use super::{put, rows};
 use crate::content::tracks::Chart;
 use crate::modes::{Mark, Stage};
 use ratatui::buffer::Buffer;
@@ -99,37 +100,32 @@ pub fn render(g: &Stage, v: &View, lines: u16, area: Rect, buf: &mut Buffer) -> 
     let here = line_of(c, cur);
     let mut cursor = None;
     for (row, line) in (here..c.lines.len()).take(lines.min(area.height - 1) as usize).enumerate() {
-        let y = area.y + 1 + row as u16;
         let mut x = 0u16;
         for w in &c.words[c.lines[line].clone()] {
             let start = x;
-            let mut put = |ch: char, style: Style| {
-                if x < area.width
-                    && let Some(cell) = buf.cell_mut((area.x + x, y))
-                {
-                    cell.set_char(ch).set_style(style);
-                }
+            let mut draw = |ch: char, style: Style| {
+                put(buf, area, (x, 1 + row as u16), ch, style);
                 x += cell_width(ch);
             };
             match w.typed {
                 // Only sung.
-                None => w.text.chars().for_each(|ch| put(ch, t.dim.add_modifier(Modifier::DIM))),
+                None => w.text.chars().for_each(|ch| draw(ch, t.dim.add_modifier(Modifier::DIM))),
                 Some(i) if i < g.marks.len() => {
-                    w.text.chars().for_each(|ch| put(ch, mark_style(g.marks[i], t)));
+                    w.text.chars().for_each(|ch| draw(ch, mark_style(g.marks[i], t)));
                 }
                 Some(i) => {
                     // Extra letters would push the rest along, so they are not shown.
                     let n = w.text.chars().count();
                     for k in 0..n {
                         let (ch, style) = v.glyph(i, k);
-                        put(ch, style);
+                        draw(ch, style);
                     }
                     if i == cur {
                         let typed: u16 =
                             w.text.chars().take(s.typed(i).len()).map(cell_width).sum();
                         let at = start + typed;
                         if at < area.width {
-                            cursor = Some(Position::new(area.x + at, y));
+                            cursor = Some(Position::new(area.x + at, area.y + 1 + row as u16));
                         }
                     }
                 }
@@ -137,7 +133,7 @@ pub fn render(g: &Stage, v: &View, lines: u16, area: Rect, buf: &mut Buffer) -> 
             x = start + width(&w.text) + 1;
         }
     }
-    let row = Rect { height: 1, ..area };
+    let row = rows(area, 0, 1);
     let first = c.words[c.lines[here].start].at;
     match g.time {
         None if s.has_started() => Line::styled("…", t.dim).render(row, buf),
@@ -147,11 +143,7 @@ pub fn render(g: &Stage, v: &View, lines: u16, area: Rect, buf: &mut Buffer) -> 
         }
         Some(now) => {
             if let Some(x) = marker(c, here, now) {
-                if x < area.width
-                    && let Some(cell) = buf.cell_mut((area.x + x, area.y))
-                {
-                    cell.set_char('▼').set_style(t.accent);
-                }
+                put(buf, area, (x, 0), '▼', t.accent);
             } else if now < first {
                 // Beats left, or seconds where there is no beat.
                 let left = ((first - now) / c.beat.unwrap_or(1.0)).ceil();

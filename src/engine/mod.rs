@@ -4,6 +4,6 @@ pub mod session;
 pub mod stats;
 pub mod target;
 
-pub use session::{Difficulty, Fail, Key, Outcome, Rules, Session, StopOnError};
-pub use stats::{Sample, Summary};
-pub use target::{Class, Sep, Target, Word};
+pub use session::{Fail, Key, Outcome, Rules, Session};
+pub use stats::Summary;
+pub use target::{Class, Sep, Target};

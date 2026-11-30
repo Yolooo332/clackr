@@ -37,11 +37,23 @@ pub struct Start {
     pub source: Option<String>,
 }
 
+impl Start {
+    fn new(session: Session) -> Self {
+        Self { session, source: None }
+    }
+}
+
 /// Progress shown above the text.
 pub struct Hud {
     pub text: String,
     /// 0 to 1.
     pub progress: f64,
+}
+
+impl Hud {
+    fn of(done: usize, all: usize) -> Self {
+        Self { text: format!("{done}/{all}"), progress: done as f64 / all.max(1) as f64 }
+    }
 }
 
 pub enum Entry {
@@ -86,6 +98,13 @@ pub struct Stage<'a> {
     pub problem: Option<&'a str>,
 }
 
+pub enum Scene<'a> {
+    Text,
+    /// With how close you are to being caught, in percent.
+    Console(&'a Console, f64),
+    Stage(Stage<'a>),
+}
+
 pub trait Mode {
     fn start(&mut self, ctx: Ctx) -> Result<Start, String>;
 
@@ -100,12 +119,9 @@ pub trait Mode {
         None
     }
 
-    fn console(&self) -> Option<&Console> {
-        None
-    }
-
-    fn stage(&self, _now: Instant) -> Option<Stage<'_>> {
-        None
+    /// What is on screen instead of plain text.
+    fn scene(&self, _s: &Session, _now: Instant) -> Scene<'_> {
+        Scene::Text
     }
 
     /// Before a key counts as typing. True when that was all it was for.
@@ -119,11 +135,6 @@ pub trait Mode {
     /// A better value for `audio_offset`, from how late the keys were.
     fn offset_hint(&self) -> Option<i32> {
         None
-    }
-
-    /// How close you are to being caught, in percent. Only with a console.
-    fn trace_at(&self, _s: &Session, _now: Instant) -> f64 {
-        0.0
     }
 
     /// Rows for the results, as name and value.
@@ -151,7 +162,9 @@ pub trait Mode {
         0
     }
 
-    fn hud(&self, s: &Session, now: Instant) -> Hud;
+    fn hud(&self, s: &Session, _now: Instant) -> Hud {
+        Hud::of(s.words_done(), s.target.len())
+    }
 }
 
 pub struct Info {
@@ -180,7 +193,7 @@ pub fn find(id: &str) -> Option<&'static Info> {
     REGISTRY.iter().find(|m| m.id == id)
 }
 
-fn word_hud(s: &Session) -> Hud {
-    let (done, all) = (s.words_done(), s.target.len());
-    Hud { text: format!("{done}/{all}"), progress: done as f64 / all.max(1) as f64 }
+/// Grade a score. `at` is what S, A, B and C take.
+fn rank(score: f64, at: [f64; 4]) -> char {
+    at.iter().zip("SABC".chars()).find(|(least, _)| score >= **least).map_or('D', |(_, c)| c)
 }
