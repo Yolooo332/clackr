@@ -75,8 +75,8 @@ muted syntax colors that light up as you reach it.
 Measured on an Apple silicon Mac, from reading the key to handing the frame to the terminal; your terminal and
 screen add their own time. Run `clackr --bench-latency` on yours.
 
-No allocation while you type, only changed cells are sent, frames are synchronized so they never tear, and the
-caret is your terminal's own.
+The typing engine handles a key without allocating memory, only changed cells are sent, frames are synchronized
+where your terminal supports it, and the caret is your terminal's own.
 
 ## Make it yours
 
