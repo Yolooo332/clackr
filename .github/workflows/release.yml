@@ -1,9 +1,10 @@
 # Runs when a version tag is pushed. Leaves a draft release for a person to
-# look over and publish.
+# look over and publish. Started by hand it only builds.
 name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,12 +18,17 @@ jobs:
           - { target: x86_64-apple-darwin, os: macos-15 }
           - { target: x86_64-unknown-linux-musl, os: ubuntu-24.04 }
           - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: x86_64-pc-windows-msvc, os: windows-2025 }
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: The tag matches Cargo.toml
+        if: github.ref_type == 'tag'
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
       - if: runner.os == 'Linux'
@@ -32,11 +38,14 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
           if-no-files-found: error
 
   draft:
     needs: build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -50,7 +59,7 @@ jobs:
           merge-multiple: true
       - name: Checksums and Homebrew formula
         run: |
-          (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          (cd dist && sha256sum *.tar.gz *.zip > SHA256SUMS)
           tools/formula.sh "${GITHUB_REF_NAME#v}" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" dist/SHA256SUMS > dist/clackr.rb
       - name: Notes from the changelog
         run: |

@@ -137,6 +137,7 @@ fn read_text(path: &str) -> Result<String, String> {
 
 /// After text was piped in, read keys from the terminal itself. Its real name is
 /// used because macOS cannot wait for input on /dev/tty.
+#[cfg(unix)]
 fn keys_from_terminal() -> Result<(), String> {
     let e = |e: rustix::io::Errno| format!("no terminal to read keys from: {e}");
     let name = rustix::termios::ttyname(std::io::stdout(), Vec::new()).map_err(e)?;
@@ -147,6 +148,12 @@ fn keys_from_terminal() -> Result<(), String> {
         .open(path)
         .map_err(|e| format!("{path}: {e}"))?;
     rustix::stdio::dup2_stdin(tty).map_err(e)
+}
+
+/// On Windows keys never come from stdin, but from the console.
+#[cfg(not(unix))]
+fn keys_from_terminal() -> Result<(), String> {
+    Ok(())
 }
 
 fn run(a: Args, t0: Instant) -> Result<(), String> {
@@ -182,8 +189,7 @@ fn run(a: Args, t0: Instant) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
     term::install_panic_hook();
     let guard = term::Guard::enter().map_err(io)?;
-    // Stdout is line buffered, which would split frames into many writes.
-    let out = std::fs::File::from(stdout_file()?);
+    let out = output()?;
     let mut t = term::Terminal::new(CrosstermBackend::new(FrameWriter::new(out))).map_err(io)?;
     if startup {
         app.flush(&mut t).map_err(io)?;
@@ -199,10 +205,19 @@ fn run(a: Args, t0: Instant) -> Result<(), String> {
     Ok(())
 }
 
-/// A second handle to stdout.
-fn stdout_file() -> Result<std::os::fd::OwnedFd, String> {
+/// A second, unbuffered handle to stdout.
+#[cfg(unix)]
+fn output() -> Result<std::fs::File, String> {
     use std::os::fd::AsFd;
-    std::io::stdout().as_fd().try_clone_to_owned().map_err(|e| e.to_string())
+    let fd = std::io::stdout().as_fd().try_clone_to_owned().map_err(|e| e.to_string())?;
+    Ok(fd.into())
+}
+
+/// The console takes UTF-16, which std takes care of. Frames have no line
+/// breaks in them, so its buffer passes them on whole.
+#[cfg(not(unix))]
+fn output() -> Result<std::io::Stdout, String> {
+    Ok(std::io::stdout())
 }
 
 fn main() -> ExitCode {

@@ -209,6 +209,15 @@ fn kind_of(info: &modes::Info, cfg: &Config) -> String {
     k
 }
 
+/// Windows reports AltGr, which types characters such as @ on many layouts, as
+/// Ctrl and Alt together.
+fn alt_gr(k: &mut KeyEvent) {
+    let both = KeyModifiers::CONTROL | KeyModifiers::ALT;
+    if matches!(k.code, KeyCode::Char(_)) && k.modifiers.contains(both) {
+        k.modifiers -= both;
+    }
+}
+
 impl App {
     /// Never touches the disk, except to read a theme or word list by name.
     pub fn new(mut cfg: Config, depth: Depth, seed: Option<u64>) -> Self {
@@ -526,7 +535,10 @@ impl App {
         }
     }
 
-    fn on_key(&mut self, k: KeyEvent, now: Instant) {
+    fn on_key(&mut self, mut k: KeyEvent, now: Instant) {
+        if cfg!(windows) {
+            alt_gr(&mut k);
+        }
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         if ctrl && matches!(k.code, KeyCode::Char('c' | 'q')) {
             self.quit = true;
@@ -1858,6 +1870,18 @@ mod tests {
         let a = app(&[("mode", "code"), ("code_language", "nosuch")]);
         assert_eq!(a.empty.as_deref(), Some("no code for `nosuch`"));
         assert!(!a.types_indent());
+    }
+
+    #[test]
+    fn alt_gr_types() {
+        let key = |m| {
+            let mut k = KeyEvent::new(KeyCode::Char('@'), m);
+            alt_gr(&mut k);
+            k.modifiers
+        };
+        assert_eq!(key(KeyModifiers::CONTROL | KeyModifiers::ALT), KeyModifiers::NONE);
+        assert_eq!(key(KeyModifiers::CONTROL), KeyModifiers::CONTROL);
+        assert_eq!(key(KeyModifiers::ALT), KeyModifiers::ALT);
     }
 
     #[test]

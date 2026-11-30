@@ -110,7 +110,7 @@ impl Pool {
             .filter(|p| usable(&p.text))
             .take(MAX_ALL)
             .collect();
-        // A server's request to wait outlives the process.
+        // Waiting outlives the process, however often it is started.
         let wait = read(WAIT)
             .trim()
             .parse::<u64>()
@@ -233,6 +233,8 @@ impl Pool {
         if std::thread::Builder::new().name("fetch".into()).spawn(run).is_ok() {
             self.fetching = Some((want.topic, rx));
             self.not_before = Some(now + GAP);
+            // Kept for the next run too. Rounded up: the file has whole seconds.
+            self.write(WAIT, &(crate::store::now() + GAP.as_secs() + 1).to_string());
         }
     }
 
@@ -389,6 +391,26 @@ mod tests {
         }
         assert_eq!(fake.0.load(Ordering::SeqCst), 1);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn quick_restarts_keep_their_distance() {
+        let dir = temp("gap");
+        let run = || {
+            let fake = Arc::new(Fake(AtomicUsize::new(0), || Ok(vec![passage(1)])));
+            let mut p = Pool::open(Some(dir.clone()), Some(fake.clone()));
+            p.refill(SPACE, Instant::now());
+            if p.is_fetching() {
+                settle(&mut p, Instant::now());
+            }
+            let wait = p.retry_in(ANY, Instant::now());
+            (fake.0.load(Ordering::SeqCst), wait)
+        };
+        assert_eq!(run().0, 1);
+        let (calls, wait) = run();
+        assert_eq!(calls, 0);
+        assert!(wait.is_some_and(|w| w > GAP - Duration::from_secs(2)), "{wait:?}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

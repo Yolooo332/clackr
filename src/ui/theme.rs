@@ -62,6 +62,9 @@ impl Depth {
             Self::True
         } else if term.contains("256color") {
             Self::Ansi256
+        } else if cfg!(windows) && term.is_empty() {
+            // Every console since Windows 10 1703.
+            Self::True
         } else {
             Self::Ansi16
         }
@@ -369,7 +372,7 @@ mod tests {
         assert_eq!(d(&[("TERM", "xterm-256color"), ("COLORTERM", "truecolor")]), Depth::True);
         assert_eq!(d(&[("TERM", "xterm")]), Depth::Ansi16);
         assert_eq!(d(&[("TERM", "xterm-kitty"), ("NO_COLOR", "1")]), Depth::None);
-        assert_eq!(d(&[]), Depth::Ansi16);
+        assert_eq!(d(&[]), if cfg!(windows) { Depth::True } else { Depth::Ansi16 });
     }
 
     #[test]

@@ -19,8 +19,9 @@ def allowed(expr):
     return eval(" ".join(py), {"__builtins__": {}})  # only True/False/and/or/parens
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     target = sys.argv[1]
-    cargo = lambda *a: subprocess.run(["cargo", *a], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    cargo = lambda *a: subprocess.run(["cargo", *a], cwd=ROOT, check=True, capture_output=True, encoding="utf-8").stdout
     tree = cargo("tree", "--locked", "-e", "normal", "--target", target, "--prefix", "none", "-f", "{p}")
     used = {tuple(l.split()[:2]) for l in tree.splitlines() if l.strip()}
     meta = json.loads(cargo("metadata", "--locked", "--format-version", "1"))
@@ -36,7 +37,7 @@ def main():
         d = pathlib.Path(p["manifest_path"]).parent
         for f in sorted(d.iterdir()):
             if f.is_file() and re.match(r"(?i)(licen[cs]e|copying|notice|unlicense)", f.name):
-                t = f.read_text(errors="replace").strip()
+                t = f.read_text(encoding="utf-8", errors="replace").strip()
                 if t not in texts:
                     order.append(t)
                 texts.setdefault(t, []).append(p["name"])

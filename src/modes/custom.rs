@@ -20,7 +20,12 @@ struct Custom;
 
 impl Mode for Custom {
     fn start(&mut self, Ctx { cfg, text, .. }: Ctx) -> Result<Start, String> {
-        let text = text.ok_or("paste some text, or run: clackr custom FILE")?;
+        let text = text.ok_or(if cfg!(windows) {
+            // Pasted text arrives as ordinary keys there.
+            "run: clackr custom FILE"
+        } else {
+            "paste some text, or run: clackr custom FILE"
+        })?;
         let text: String = text.chars().take(MAX).collect();
         let target = Target::prose(&clean(&text));
         if target.is_empty() {

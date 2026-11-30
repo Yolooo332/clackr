@@ -78,7 +78,8 @@ impl Source for Wikipedia {
             })
         };
         let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(10)))
+            // Topic searches have taken 9 seconds. Nothing waits for this thread.
+            .timeout_global(Some(Duration::from_secs(25)))
             .https_only(true)
             .max_redirects(3)
             .http_status_as_error(false)

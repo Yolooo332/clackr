@@ -1,7 +1,7 @@
 //! Settings. One table drives the file format, `--set`, and the UI.
 
 use crate::engine::session::{Confidence, Difficulty, Rules, StopOnError};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A setting's value type.
 pub trait Value: Sized + PartialEq {
@@ -474,24 +474,28 @@ impl Config {
     }
 }
 
-fn base(var: &str, home: &str) -> Option<PathBuf> {
-    let base = std::env::var_os(var)
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(home)))?;
-    Some(base.join("clackr"))
+/// The first of these folders that is set. `home` is below $HOME, or on Windows
+/// below the folder `windows` names.
+fn base(var: &str, home: &str, windows: (&str, &str)) -> Option<PathBuf> {
+    let env = |v: &str| std::env::var_os(v).map(PathBuf::from).filter(|p| p.is_absolute());
+    let (root, rest) = if cfg!(windows) {
+        (windows.0, Path::new("clackr").join(windows.1))
+    } else {
+        ("HOME", Path::new(home).join("clackr"))
+    };
+    env(var).map(|d| d.join("clackr")).or_else(|| Some(env(root)?.join(rest)))
 }
 
 pub fn dir() -> Option<PathBuf> {
-    base("XDG_CONFIG_HOME", ".config")
+    base("XDG_CONFIG_HOME", ".config", ("APPDATA", ""))
 }
 
 pub fn data_dir() -> Option<PathBuf> {
-    base("XDG_DATA_HOME", ".local/share")
+    base("XDG_DATA_HOME", ".local/share", ("LOCALAPPDATA", "data"))
 }
 
 pub fn cache_dir() -> Option<PathBuf> {
-    base("XDG_CACHE_HOME", ".cache")
+    base("XDG_CACHE_HOME", ".cache", ("LOCALAPPDATA", "cache"))
 }
 
 /// Names of the user's own files of one kind, e.g. themes.
@@ -512,7 +516,7 @@ pub fn user_files(folder: &str, ext: &str) -> Vec<String> {
 /// Contents of one of the user's own files.
 pub fn user_file(folder: &str, name: &str, ext: &str) -> Option<String> {
     // Names come from the command line and config, so keep them to one path part.
-    if name.is_empty() || name.contains(['/', '\\', '.']) {
+    if name.is_empty() || name.contains(['/', '\\', '.', ':']) {
         return None;
     }
     std::fs::read_to_string(dir()?.join(folder).join(format!("{name}.{ext}"))).ok()

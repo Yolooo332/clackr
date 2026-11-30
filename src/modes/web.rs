@@ -37,7 +37,8 @@ impl Mode for Web {
                     Topic::Random => "from the web".into(),
                     t => format!("about {}", t.show()),
                 };
-                let credit = format!("{}, {} (nothing {what} yet)", q.author, q.title);
+                // Its own line, because titles can be long.
+                let credit = format!("{}, {}\nnothing {what} yet", q.author, q.title);
                 (q.text.to_string(), credit)
             }
         };

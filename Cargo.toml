@@ -8,18 +8,20 @@ license = "MIT"
 keywords = ["typing", "tui", "terminal", "wpm", "game"]
 categories = ["command-line-utilities", "games"]
 readme = "README.md"
-exclude = ["/.github", "/docs", "/tools", "/install.sh", "/src/snapshots"]
+exclude = ["/.github", "/docs", "/tools", "/install.sh", "/install.ps1", "/src/snapshots"]
 
 [dependencies]
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1"
-rustix = { version = "1", features = ["termios", "stdio", "fs"] }
 fastrand = "2"
 lexopt = "0.3"
 unicode-width = "0.2"
 ureq = { version = "3", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["termios", "stdio", "fs"] }
 
 [features]
 default = ["net"]

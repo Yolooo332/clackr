@@ -15,6 +15,8 @@ cap() { $T capture-pane -p; }
 want() { # description, pattern
   if cap | grep -qE "$2"; then echo "ok    $1"; else echo "FAIL  $1 (no /$2/)"; cap; fails=$((fails+1)); fi
 }
+# Like want, but gives it up to so many seconds.
+soon() { i=0; while [ $i -lt $(($3 * 4)) ] && ! cap | grep -qE "$2"; do sleep 0.25; i=$((i+1)); done; want "$1" "$2"; }
 # Word by word, so the run is long enough to be kept.
 slowly() { n=0; for w in $1; do n=$((n+1)); [ $n -gt 1 ] && w=" $w"; $T send-keys -l "$w"; sleep 0.15; done; sleep 0.3; }
 start() { keys "clear; $1$BIN $2; echo exit=\$?" Enter; sleep 0.4; }
@@ -192,12 +194,12 @@ if cap | grep -q "[ăâîșț]"; then echo "FAIL  no diacritics left"; fails=$((
 keys C-c
 if [ "${LIVE:-}" = 1 ]; then
   rm -rf "$CFG/cache"
-  start "" "web"; sleep 4
-  want "live: a real article arrives by itself" "https://en.wikipedia.org/wiki/"
+  start "" "web"
+  soon "live: a real article arrives by itself" "https://en.wikipedia.org/wiki/" 30
   keys C-c
   n=$(wc -l < "$CFG/cache/clackr/web.jsonl")
-  start "" "web tech"; sleep 4
-  want "live: a topic" "https://en.wikipedia.org/wiki/"
+  start "" "web tech"
+  soon "live: a topic" "https://en.wikipedia.org/wiki/" 40
   cap | grep "Wikipedia,"
   keys C-c
   [ "$n" -gt 5 ] && echo "ok    live: $n passages cached" || { echo "FAIL  live: cache"; fails=$((fails+1)); }

@@ -65,12 +65,14 @@ impl<W: Write> Rig<W> {
     }
 }
 
+const NULL: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
+
 pub fn latency() -> String {
     let mut out = String::new();
     for (what, w, h) in
         [("words", 80, 24), ("words", 200, 60), ("code", 200, 60), ("breach", 200, 60)]
     {
-        let sink = std::fs::OpenOptions::new().write(true).open("/dev/null").expect("/dev/null");
+        let sink = std::fs::OpenOptions::new().write(true).open(NULL).expect(NULL);
         let mut rig =
             if what == "words" { Rig::new(w, h, sink) } else { Rig::of(what, w, h, sink) };
         let mut v: Vec<Duration> = (0..5000).map(|_| rig.key()).collect();

@@ -86,10 +86,15 @@ impl Guard {
             io::stdout(),
             terminal::EnterAlternateScreen,
             event::EnableBracketedPaste,
+            cursor::Hide,
+        )?;
+        // The Windows console already tells keys apart.
+        #[cfg(not(windows))]
+        execute!(
+            io::stdout(),
             event::PushKeyboardEnhancementFlags(
                 event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
             ),
-            cursor::Hide,
         )?;
         Ok(guard)
     }
@@ -108,10 +113,11 @@ pub fn restore() {
     }
     let mut out = io::stdout();
     let _ = write!(out, "\x1b]112\x1b\\\x1b]111\x1b\\");
+    #[cfg(not(windows))]
+    let _ = execute!(out, event::PopKeyboardEnhancementFlags);
     let _ = execute!(
         out,
         terminal::EndSynchronizedUpdate,
-        event::PopKeyboardEnhancementFlags,
         event::DisableBracketedPaste,
         cursor::SetCursorStyle::DefaultUserShape,
         terminal::LeaveAlternateScreen,
