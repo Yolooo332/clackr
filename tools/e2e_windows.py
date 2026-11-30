@@ -103,12 +103,12 @@ r.keys("\x03")
 r.ends("code leaves cleanly")
 
 r = Run("breach easy paper_lantern --seed 6")
-r.want("breach", "trace")
+r.want("breach", "Paper Lantern")
 for _ in range(3):
     time.sleep(0.3)
     row = [l for l in r.text().split("\n") if l.endswith("↵")][-1]
     r.keys(re.split(r"[$#>] ", row.strip(), maxsplit=1)[1].rstrip("↵") + "\r")
-r.want("breach moves on", r"3/\d+")
+r.want("breach moves on", r"trace.* 3/\d+")
 r.keys("\x03")
 r.ends("breach leaves cleanly")
 
@@ -131,7 +131,7 @@ r.ends("pipe leaves cleanly")
 
 r = Run("time 15", env={"NO_COLOR": "1"})
 r.want("NO_COLOR starts", "clackr")
-check("NO_COLOR sends no colors", not re.search(r"\x1b\[[0-9;]*[34]8;", r.raw))
+check("NO_COLOR sends no colors", not re.search(r"\x1b\[[0-9;]*[34]8;", r.raw), repr(r.raw[:700]))
 r.keys("\x03")
 r.ends("NO_COLOR leaves cleanly")
 
