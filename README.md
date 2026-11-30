@@ -32,7 +32,7 @@ in a folder on your `PATH`. On Windows it adds that folder for you.)
 Just start typing. `↑↓` picks a mode, `←→` its length, topic, language or level, and `Tab` gives you a new test.
 Got 60 seconds? `clackr time 60`. Feeling brave? `clackr breach hard`.
 
-## Eight ways to play
+## Nine ways to play
 
 | | | |
 |---|---|---|
@@ -42,6 +42,7 @@ Got 60 seconds? `clackr time 60`. Feeling brave? `clackr breach hard`.
 | **web** | Real paragraphs on 18 topics, from Wikipedia | `clackr web space` |
 | **code** | Rust, Python, TypeScript, Go, C, Java, Bash, SQL | `clackr code rust` |
 | **breach** | Break through a made-up network before you are traced | `clackr breach` |
+| **cadence** | Type verse on the beat of the music | `clackr cadence` |
 | **zen** | No target. Just type | `clackr zen` |
 | **custom** | Your own text: a file, a pipe or a paste | `clackr custom notes.txt` |
 
@@ -65,6 +66,24 @@ Six missions, three levels, new names and addresses every time. Send a friend yo
 the same one: `clackr breach hard night_ferry --seed 123`.
 
 <sub>Nothing is ever run. Every address is private or reserved for documentation, and every host is under `.test`.</sub>
+
+### Cadence: typing with rhythm
+
+```text
+12/69   58 wpm                                        tight   x9   ● · · ·
+       ▼
+golden is the sand
+it flows along for ever
+```
+
+The line stays still and a marker sweeps over it. Start each word as the marker reaches it: the first letter
+is timed, the rest only has to be right. The music moves on whatever happens, and the results tell you if you
+rush or drag.
+
+Five tracks of original music under classic verse, and a metronome for plain practice. `clackr cadence hard
+kiln_light` if you dare. To play your own music, put `NAME.mp3` or `NAME.wav` and its timed lyrics `NAME.lrc`
+in `~/.config/clackr/songs/`, then `clackr cadence normal NAME`. If sound reaches you late (Bluetooth does that), press
+`o` after a run and clackr makes up for it.
 
 ### Code that feels like your editor
 
@@ -104,6 +123,8 @@ Drop files into `~/.config/clackr/` (`%APPDATA%\clackr\` on Windows) and they sh
 | `words/NAME.txt` | Word list | one word per line |
 | `code/NAME.txt` | Code | any source file; `=== title` lines split it |
 | `breach/NAME.toml` | Mission | see [`data/breach`](data/breach) and [`missions.rs`](src/content/missions.rs) for values in braces |
+| `cadence/NAME.toml` | Track | copy one from [`data/cadence`](data/cadence) |
+| `songs/NAME.lrc` | Timed lyrics | `[01:02.50]line`, with `NAME.mp3` or `NAME.wav` next to it |
 
 Romanian text is shown without diacritics (a, i, s, t), wherever it comes from.
 
@@ -124,7 +145,7 @@ clackr --man | man -l -        # the manual (Linux; on macOS: clackr --man | man
 clackr --completions zsh       # or bash, fish
 ```
 
-What's next, including **races with a lobby code** and a **rhythm mode**: [ROADMAP](ROADMAP.md).
+What's next, including **races with a lobby code**: [ROADMAP](ROADMAP.md).
 
 <details>
 <summary>Working on it</summary>

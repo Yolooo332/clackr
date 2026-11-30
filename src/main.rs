@@ -1,6 +1,6 @@
 use clackr::app::{App, Persist};
 use clackr::config::{self, Config, SETTINGS};
-use clackr::content::{code, missions};
+use clackr::content::{code, missions, tracks};
 use clackr::ui::term::{self, FrameWriter};
 use clackr::ui::theme::{self, Depth};
 use clackr::{docs, modes};
@@ -103,6 +103,7 @@ fn place(cfg: &mut Config, m: &modes::Info, v: &str) -> Result<(), String> {
         let names = match *key {
             "code_language" => code::names(),
             "mission" => missions::names(),
+            "track" => tracks::names(),
             _ => Vec::new(),
         };
         let r = if names.is_empty() || names.iter().any(|n| n == v) {

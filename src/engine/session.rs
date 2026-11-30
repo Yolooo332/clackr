@@ -482,6 +482,28 @@ impl Session {
         self.submit(now)
     }
 
+    /// Start the clock now, and again as long as nothing has been typed.
+    pub fn begin(&mut self, now: Instant) {
+        if self.presses == 0 && !self.is_over() {
+            self.started = Some(now);
+        }
+    }
+
+    /// Move on from the current word as it is, without a key.
+    pub fn advance(&mut self, now: Instant) {
+        if !self.is_over() && self.words.get(self.cur).is_some_and(|w| !w.done) {
+            if !self.exact(self.cur) {
+                self.words[self.cur].missed = true;
+            }
+            self.submit(now);
+        }
+    }
+
+    /// Word `i` as typed so far is right and complete.
+    pub fn is_exact(&self, i: usize) -> bool {
+        self.exact(i)
+    }
+
     fn submit(&mut self, now: Instant) -> Outcome {
         let correct = self.exact(self.cur);
         let typed = self.words[self.cur].typed as u32 - self.target.words[self.cur].indent as u32;

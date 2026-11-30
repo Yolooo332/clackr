@@ -1,0 +1,31 @@
+title = "Kiln Light"
+credit = "William Blake, The Tyger (1794)"
+bpm = 112
+text = """
+Tyger Tyger, burning bright,
+In the forests of the night;
+What immortal hand or eye,
+Could frame thy fearful symmetry?
+In what distant deeps or skies,
+Burnt the fire of thine eyes?
+On what wings dare he aspire?
+What the hand, dare seize the fire?
+And what shoulder, and what art,
+Could twist the sinews of thy heart?
+And when thy heart began to beat,
+What dread hand? and what dread feet?
+Tyger Tyger, burning bright,
+In the forests of the night:
+What immortal hand or eye,
+Dare frame thy fearful symmetry?
+"""
+
+[music]
+chords = "Em Em C D Em Em Am Bm"
+tone = "pluck"
+pad = true
+kick = ["X..x..x...X.x...", "X..x..x...X...xx"]
+snare = ["....X.......X..."]
+hat = ["xoxoxoxoxoxoxoxo"]
+bass = ["1..1..1...1.1...", "1..1..1...5.8..."]
+arp = ["1..5..8..5..3.1.", "8..5..3..5..8.0."]

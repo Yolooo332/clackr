@@ -1,0 +1,28 @@
+title = "Small Hours"
+credit = "Emily Dickinson, Hope (published 1891)"
+bpm = 104
+text = """
+Hope is the thing with feathers
+That perches in the soul,
+And sings the tune without the words,
+And never stops at all,
+And sweetest in the gale is heard;
+And sore must be the storm
+That could abash the little bird
+That kept so many warm.
+I've heard it in the chillest land,
+And on the strangest sea;
+Yet, never, in extremity,
+It asked a crumb of me.
+"""
+
+[music]
+chords = "Am F C G Am F Dm7 Em7"
+tone = "reed"
+pad = true
+kick = ["X...X...X...X..."]
+snare = ["....x.......x..."]
+hat = ["..x...x...x...x.", "..x...x...x.o.xo"]
+bass = ["1.1.1.1.1.1.1.1.", "1.1.1.1.5.5.8.8."]
+arp = ["1.5.8.0.8.5.8.5."]
+lead = ["................", "................", "........5...3...", "1..............."]

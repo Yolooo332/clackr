@@ -2,9 +2,10 @@
 name = "clackr"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 description = "A very fast typing trainer for the terminal"
 license = "MIT"
+repository = "https://github.com/Yolooo332/clackr"
 keywords = ["typing", "tui", "terminal", "wpm", "game"]
 categories = ["command-line-utilities", "games"]
 readme = "README.md"
@@ -19,14 +20,17 @@ fastrand = "2"
 lexopt = "0.3"
 unicode-width = "0.2"
 ureq = { version = "3", optional = true }
+nanomp3-core = { version = "0.2", default-features = false, optional = true }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["termios", "stdio", "fs"] }
+rustix = { version = "1", features = ["termios", "stdio", "fs", "process"] }
 
 [features]
-default = ["net"]
+default = ["net", "sound"]
 # Text from the internet. Without it clackr never opens a connection.
 net = ["dep:ureq"]
+# Music in cadence. Without it cadence is silent.
+sound = ["dep:nanomp3-core"]
 
 [dev-dependencies]
 criterion = { version = "0.8", default-features = false }

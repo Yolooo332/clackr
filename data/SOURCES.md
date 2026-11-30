@@ -17,3 +17,8 @@ than 70 years ago.
 compiles or parses each one.
 
 `breach/*.toml` are missions written for this project.
+
+`cadence/*.toml` are tracks: the music (chords and patterns for clackr's own synthesizer) was written for
+this project. The words are public domain: Robert Louis Stevenson (died 1894), Christina Rossetti (1894),
+Emily Dickinson (1886, in the edition of 1891), William Blake (1827) and Mihai Eminescu (1889, without
+diacritics).

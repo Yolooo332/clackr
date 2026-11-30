@@ -249,6 +249,22 @@ impl Value for Limit {
     }
 }
 
+/// A time that can be negative.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Millis(pub i32);
+
+impl Value for Millis {
+    fn parse(s: &str) -> Option<Self> {
+        s.parse().ok().filter(|n| (-500..=500).contains(n)).map(Self)
+    }
+    fn show(&self) -> String {
+        self.0.to_string()
+    }
+    fn choices() -> &'static [&'static str] {
+        &[]
+    }
+}
+
 pub struct Setting {
     pub key: &'static str,
     pub group: &'static str,
@@ -295,6 +311,9 @@ settings! {
         code_snippets: u32 = 1, "Snippets in a code test";
         breach_level: Level = Level::Normal, "How long and how fast Breach missions are";
         mission: String = "random".into(), "Breach mission";
+        cadence_level: Level = Level::Normal, "How many words cadence asks for";
+        track: String = "paper_boats".into(), "Music in cadence";
+        bpm: u32 = 80, "Speed of the cadence metronome, in beats per minute";
         language: String = "english".into(), "Word list";
         punctuation: bool = false, "Add punctuation and capitals";
         numbers: bool = false, "Mix in numbers";
@@ -332,6 +351,11 @@ settings! {
         syntax: bool = true, "Color code by its syntax";
         caps_warning: bool = true, "Warn when caps lock seems to be on";
     }
+    "sound" {
+        sound: bool = true, "Play sound in cadence";
+        volume: u32 = 70, "Loudness, 1 to 100";
+        audio_offset: Millis = Millis(0), "Milliseconds that sound reaches you late; o after a cadence run sets it";
+    }
     "display" {
         theme: String = "ember".into(), "Colors";
         favorites: String = String::new(), "Favorite themes, separated by commas";
@@ -357,6 +381,9 @@ pub fn presets(key: &str) -> &'static [&'static str] {
         "min_accuracy" => &["off", "80", "90", "95", "98", "100"],
         "pace_wpm" => &["40", "60", "80", "100", "120", "150"],
         "width" => &["50", "60", "76", "90", "110"],
+        "bpm" => &["50", "60", "70", "80", "90", "100", "110", "120"],
+        "volume" => &["10", "30", "50", "70", "85", "100"],
+        "audio_offset" => &["-100", "-50", "0", "50", "100", "150", "200", "300"],
         "lines" => &["1", "2", "3", "4", "5", "8"],
         _ => &[],
     }
@@ -515,11 +542,16 @@ pub fn user_files(folder: &str, ext: &str) -> Vec<String> {
 
 /// Contents of one of the user's own files.
 pub fn user_file(folder: &str, name: &str, ext: &str) -> Option<String> {
+    std::fs::read_to_string(user_path(folder, name, ext)?).ok()
+}
+
+/// One of the user's own files, if it is there.
+pub fn user_path(folder: &str, name: &str, ext: &str) -> Option<PathBuf> {
     // Names come from the command line and config, so keep them to one path part.
     if name.is_empty() || name.contains(['/', '\\', '.', ':']) {
         return None;
     }
-    std::fs::read_to_string(dir()?.join(folder).join(format!("{name}.{ext}"))).ok()
+    Some(dir()?.join(folder).join(format!("{name}.{ext}"))).filter(|p| p.is_file())
 }
 
 fn path() -> Option<PathBuf> {

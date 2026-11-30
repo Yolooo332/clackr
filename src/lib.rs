@@ -1,6 +1,7 @@
 //! clackr: a very fast typing trainer for the terminal.
 
 pub mod app;
+pub mod audio;
 pub mod config;
 pub mod content;
 pub mod docs;

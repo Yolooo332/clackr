@@ -2,7 +2,7 @@
 
 use crate::config::{self, Caret, Config, Pace, QuickRestart, RandomTheme, SETTINGS, Timer};
 use crate::content::web::{Pool, Want};
-use crate::content::{code, missions, words};
+use crate::content::{code, missions, tracks, words};
 use crate::engine::{Key, Outcome, Sep, Session, Summary};
 use crate::modes::{self, Ctx, Mode};
 use crate::store::{self, History, Loader, Record};
@@ -12,7 +12,7 @@ use crate::ui::settings::Settings;
 use crate::ui::term::{self, Terminal};
 use crate::ui::theme::{self, Depth, Theme};
 use crate::ui::typing::{Ghost, Layout, View};
-use crate::ui::{console, history};
+use crate::ui::{console, history, stage};
 use ratatui::Frame;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::{Alignment, Rect};
@@ -142,6 +142,7 @@ pub fn options(key: &str) -> Vec<String> {
         "language" => words::names(),
         "code_language" => code::names(),
         "mission" => missions::names(),
+        "track" => tracks::names(),
         "mode" => modes::REGISTRY.iter().map(|m| m.id.to_string()).collect(),
         _ => {
             let fixed = config::setting(key).map_or(&[][..], |s| (s.choices)());
@@ -471,6 +472,7 @@ impl App {
     }
 
     fn show_results(&mut self, now: Instant) {
+        self.mode.on_end();
         let s = self.session.summary(now);
         let kind = kind_of(self.info, &self.cfg);
         let mut n = Notes {
@@ -622,6 +624,14 @@ impl App {
             KeyCode::Enter | KeyCode::Tab => self.restart(false),
             KeyCode::Char('r') if plain => self.restart(true),
             KeyCode::Char('p') if plain => self.practice(),
+            KeyCode::Char('o') if plain => {
+                if let Some(ms) = self.mode.offset_hint() {
+                    self.cfg.audio_offset = config::Millis(ms);
+                    self.save();
+                    self.notice = Some(format!("audio offset is now {ms} ms"));
+                    self.dirty = true;
+                }
+            }
             KeyCode::Char('q') if plain => self.quit = true,
             KeyCode::Esc => self.quit = true,
             _ => {}
@@ -665,6 +675,14 @@ impl App {
 
     fn type_key(&mut self, key: Key, now: Instant) {
         if self.session.target.is_empty() {
+            return;
+        }
+        if self.mode.on_key(key, &mut self.session, now) {
+            self.notice = None;
+            self.dirty = true;
+            if self.session.is_over() {
+                self.show_results(now);
+            }
             return;
         }
         let fresh = !self.session.has_started();
@@ -1011,6 +1029,8 @@ impl App {
                             }
                             _ => "←→ language   shift+←→ snippets   ↑↓ mode   ctrl+p commands",
                         }
+                    } else if self.info.id == "cadence" {
+                        "←→ level   shift+←→ track   ↑↓ mode   ctrl+p commands   esc quit"
                     } else if self.info.id == "breach" {
                         "←→ level   shift+←→ mission   ↑↓ mode   ctrl+p commands   esc quit"
                     } else if self.info.id == "web" {
@@ -1058,6 +1078,9 @@ impl App {
         if self.mode.console().is_some() {
             return self.draw_console(f, col, now);
         }
+        if self.empty.is_none() && self.mode.stage(now).is_some() {
+            return self.draw_stage(f, col, now);
+        }
         if let Some(why) = &self.empty {
             let p = Paragraph::new(why.as_str()).style(t.dim).alignment(Alignment::Center);
             f.render_widget(p, row(top, 1));
@@ -1098,7 +1121,7 @@ impl App {
         }
         let hud = row(top - 2, 1);
         if !self.session.has_started() {
-            f.render_widget(self.menu_line(hud.width), hud);
+            self.draw_menu(f, col, top);
             return;
         }
         let h = self.mode.hud(&self.session, now);
@@ -1147,7 +1170,12 @@ impl App {
                     f.render_widget(p.alignment(Alignment::Right), r);
                 }
             } else {
-                f.render_widget(self.menu_line(r.width), r);
+                let (modes, rest) = self.menu(r.width, if goal.is_some() { 2 } else { 1 });
+                let below = u16::from(modes.is_some());
+                if let Some(m) = modes {
+                    f.render_widget(m, r);
+                }
+                f.render_widget(rest, Rect { y: r.y + below, ..r });
             }
         }
         if let Some(r) = goal {
@@ -1167,6 +1195,68 @@ impl App {
         }
     }
 
+    /// Above text that begins in row `top`.
+    fn draw_menu(&self, f: &mut Frame, col: Rect, top: u16) {
+        let area = f.area();
+        let row = |y: u16| Rect { y: area.y + y, height: 1, ..col }.intersection(area);
+        // The header is in row 1. Two rows stand apart if there is room.
+        let (first, second) = if top >= 6 { (top - 4, top - 2) } else { (top - 2, top - 1) };
+        let (modes, rest) = self.menu(col.width, if top >= 4 { 2 } else { 1 });
+        match modes {
+            Some(m) => {
+                f.render_widget(m, row(first));
+                f.render_widget(rest, row(second));
+            }
+            None => f.render_widget(rest, row(top - 2)),
+        }
+    }
+
+    fn draw_stage(&mut self, f: &mut Frame, col: Rect, now: Instant) {
+        let area = f.area();
+        let Some(g) = self.mode.stage(now) else { return };
+        let t = &self.theme;
+        let row = |y: u16, h: u16| Rect { y: area.y + y, height: h, ..col }.intersection(area);
+        let view = View {
+            session: &self.session,
+            layout: &self.layout,
+            theme: t,
+            cfg: &self.cfg,
+            ghost: None,
+        };
+        // The marker's row, and the lines.
+        let lines = (self.cfg.lines.clamp(1, 50) as u16).min(area.height.saturating_sub(1)).max(1);
+        let top = area.height.saturating_sub(lines + 1) / 2;
+        let cursor = stage::render(&g, &view, lines, row(top, lines + 1), f.buffer_mut());
+        if let Some(p) = cursor
+            && self.cfg.caret != Caret::Off
+            && !self.covered()
+        {
+            f.set_cursor_position(p);
+        }
+        let below = top + lines + 2;
+        let note = match g.problem {
+            Some(why) => Some((format!("no sound: {why}"), t.error)),
+            None if !self.session.has_started() => Some((g.chart.credit.clone(), t.dim)),
+            None => None,
+        };
+        if let Some((text, style)) = note
+            && below + 3 < area.height
+        {
+            f.render_widget(Paragraph::new(text).style(style), row(below, 1));
+        }
+        if top < 2 {
+            return;
+        }
+        let hud = row(top - 2, 1);
+        if !self.session.has_started() {
+            self.draw_menu(f, col, top);
+            return;
+        }
+        let h = self.mode.hud(&self.session, now);
+        f.render_widget(self.hud_line(&h.text, now), hud);
+        f.render_widget(stage::status(&g, t).right_aligned(), hud);
+    }
+
     fn hud_line(&self, progress: &str, now: Instant) -> Line<'static> {
         let (t, c) = (&self.theme, &self.cfg);
         let unit = results::unit_name(c.unit);
@@ -1174,7 +1264,10 @@ impl App {
         if c.timer == Timer::Text {
             spans.push(Span::styled(format!("{progress}   "), t.accent));
         }
-        if c.live_wpm && self.session.elapsed(now) >= Duration::from_secs(1) {
+        if c.live_wpm
+            && self.session.presses() > 0
+            && self.session.elapsed(now) >= Duration::from_secs(1)
+        {
             let v = c.unit.format(self.session.wpm(now), false);
             spans.push(Span::styled(format!("{v} {unit}   "), t.dim));
         }
@@ -1188,9 +1281,9 @@ impl App {
         Line::from(spans)
     }
 
-    /// Modes, then the settings of this one. Lists that do not fit shrink to
-    /// their current value.
-    fn menu_line(&self, width: u16) -> Line<'static> {
+    /// Modes, and the settings of this one: in one line, or the modes in a line
+    /// of their own. Lists that do not fit shrink to their current value.
+    fn menu(&self, width: u16, rows: u16) -> (Option<Line<'static>>, Line<'static>) {
         let t = &self.theme;
         let pick = |on: bool| if on { t.accent } else { t.dim };
         let all: Vec<Span> = modes::REGISTRY
@@ -1200,26 +1293,46 @@ impl App {
             .map(|m| Span::styled(format!("{}  ", m.id), pick(m.id == self.info.id)))
             .collect();
         let only = vec![Span::styled(format!("‹ {} ›  ", self.info.id), t.accent)];
-        let (mut open, mut shut) = (Vec::new(), Vec::new());
-        for key in self.info.amounts {
-            let now = self.cfg.get(key);
-            let mut list = options(key);
-            if !list.contains(&now) {
-                list.insert(0, now.clone());
-            }
-            open.push(Span::styled("  ", t.dim));
-            open.extend(list.iter().map(|v| Span::styled(format!("{v}  "), pick(*v == now))));
-            shut.push(Span::styled(format!("  ‹ {now} ›"), t.accent));
+        // Each list in full, and as its current value.
+        let lists: Vec<[Vec<Span>; 2]> = self
+            .info
+            .amounts
+            .iter()
+            .map(|key| {
+                let now = self.cfg.get(key);
+                let mut list = options(key);
+                if !list.contains(&now) {
+                    list.insert(0, now.clone());
+                }
+                let full = list.iter().map(|v| Span::styled(format!("{v}  "), pick(*v == now)));
+                let mut open = full.collect::<Vec<_>>();
+                open.push(Span::styled("  ", t.dim));
+                [open, vec![Span::styled(format!("‹ {now} ›  "), t.accent)]]
+            })
+            .collect();
+        // The first `n` in full.
+        let amounts = |n: usize| -> Vec<Span<'static>> {
+            lists.iter().enumerate().flat_map(|(i, l)| l[usize::from(i >= n)].clone()).collect()
+        };
+        let fits = |l: &Line| {
+            let text: String = l.spans.iter().map(|s| s.content.as_ref()).collect();
+            Line::raw(text.trim_end()).width() <= width as usize
+        };
+        let gap = vec![Span::styled("  ", t.dim)];
+        let one = Line::from([all.clone(), gap.clone(), amounts(lists.len())].concat());
+        if fits(&one) {
+            return (None, one);
         }
-        let mut best = Line::default();
-        for (a, b) in [(&all, &open), (&all, &shut), (&only, &shut)] {
-            best = Line::from([a.as_slice(), b.as_slice()].concat());
-            // Every list ends in two spaces.
-            if best.width() <= width as usize + 2 {
-                break;
-            }
+        let modes = Line::from(all.clone());
+        if rows > 1 && fits(&modes) {
+            let best = (1..=lists.len()).rev().map(|n| Line::from(amounts(n))).find(fits);
+            return (Some(modes), best.unwrap_or_else(|| amounts(0).into()));
         }
-        best
+        let both = Line::from([all, gap.clone(), amounts(0)].concat());
+        if fits(&both) {
+            return (None, both);
+        }
+        (None, Line::from([only, gap, amounts(0)].concat()))
     }
 
     // ---- running
@@ -1901,14 +2014,20 @@ mod tests {
         for m in modes::REGISTRY {
             let a = app(&[("mode", m.id), ("topic", "philosophy"), ("web_length", "medium")]);
             for w in [30, 40, 60, 76, 200] {
-                let line: String =
-                    a.menu_line(w).spans.iter().map(|s| s.content.as_ref()).collect();
-                let seen: String = line.chars().take(w as usize).collect();
-                assert!(seen.contains(m.id), "{w}: {line}");
-                if let Some(key) = m.amounts.first()
-                    && w > 30
-                {
-                    assert!(seen.contains(&a.cfg.get(key)), "{w}: {line}");
+                for rows in [1, 2] {
+                    let (modes, rest) = a.menu(w, rows);
+                    let text = |l: Line| -> String {
+                        l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()
+                    };
+                    let cut = |s: String| s.chars().take(w as usize).collect::<String>();
+                    let line = text(rest.clone());
+                    let seen = modes.map(|m| cut(text(m))).unwrap_or_default() + &cut(text(rest));
+                    assert!(seen.contains(m.id), "{w}: {line}");
+                    if let Some(key) = m.amounts.first()
+                        && w > 30
+                    {
+                        assert!(seen.contains(&a.cfg.get(key)), "{w}: {line}");
+                    }
                 }
             }
         }

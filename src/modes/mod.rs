@@ -1,6 +1,7 @@
 //! Test modes. A new mode is one file and one line in [`REGISTRY`].
 
 mod breach;
+mod cadence;
 mod code;
 mod custom;
 pub mod practice;
@@ -11,8 +12,9 @@ mod words;
 mod zen;
 
 use crate::config::Config;
+use crate::content::tracks::Chart;
 use crate::content::web::Pool;
-use crate::engine::{Outcome, Session, Summary};
+use crate::engine::{Key, Outcome, Session, Summary};
 use fastrand::Rng;
 use std::ops::Range;
 use std::time::{Duration, Instant};
@@ -61,6 +63,29 @@ pub struct Console {
     pub words: Range<usize>,
 }
 
+/// How well a word was on the beat.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    Tight,
+    Close,
+    Off,
+    Missed,
+}
+
+/// Words on a beat, shown instead of the usual text.
+pub struct Stage<'a> {
+    pub chart: &'a Chart,
+    /// One for every word that is done.
+    pub marks: &'a [Mark],
+    /// Seconds into the music, once it plays.
+    pub time: Option<f64>,
+    /// The last word's mark, and how late it was in milliseconds.
+    pub last: Option<(Mark, Option<i32>)>,
+    pub streak: u32,
+    /// Why there is no sound.
+    pub problem: Option<&'a str>,
+}
+
 pub trait Mode {
     fn start(&mut self, ctx: Ctx) -> Result<Start, String>;
 
@@ -76,6 +101,23 @@ pub trait Mode {
     }
 
     fn console(&self) -> Option<&Console> {
+        None
+    }
+
+    fn stage(&self, _now: Instant) -> Option<Stage<'_>> {
+        None
+    }
+
+    /// Before a key counts as typing. True when that was all it was for.
+    fn on_key(&mut self, _k: Key, _s: &mut Session, _now: Instant) -> bool {
+        false
+    }
+
+    /// The test is over or left.
+    fn on_end(&mut self) {}
+
+    /// A better value for `audio_offset`, from how late the keys were.
+    fn offset_hint(&self) -> Option<i32> {
         None
     }
 
@@ -129,6 +171,7 @@ pub static REGISTRY: &[Info] = &[
     web::INFO,
     code::INFO,
     breach::INFO,
+    cadence::INFO,
     zen::INFO,
     custom::INFO,
 ];

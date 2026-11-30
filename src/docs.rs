@@ -292,6 +292,11 @@ pub fn man() -> String {
         ("~/.config/clackr/words/NAME.txt", "your word lists"),
         ("~/.config/clackr/code/NAME.txt", "your code"),
         ("~/.config/clackr/breach/NAME.toml", "your missions"),
+        ("~/.config/clackr/cadence/NAME.toml", "your tracks"),
+        (
+            "~/.config/clackr/songs/NAME.lrc",
+            "your timed lyrics, with NAME.mp3 or NAME.wav next to them",
+        ),
         ("~/.local/share/clackr/history.jsonl", "results"),
         ("~/.cache/clackr", "paragraphs from the web"),
     ] {

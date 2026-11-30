@@ -1,0 +1,24 @@
+title = "Slow Lamps"
+credit = "Christina Rossetti, Who Has Seen the Wind? (1872)"
+bpm = 72
+text = """
+Who has seen the wind?
+Neither I nor you:
+But when the leaves hang trembling,
+The wind is passing through.
+Who has seen the wind?
+Neither you nor I:
+But when the trees bow down their heads,
+The wind is passing by.
+"""
+
+[music]
+chords = "Dm9 G7 Cmaj7 Am7 Fmaj7 Em7 Dm7 G7"
+tone = "pluck"
+pad = true
+swing = 0.28
+kick = ["X..o....x.x....."]
+snare = ["....x.......x..o"]
+hat = ["x.x.x.x.x.x.x.x.", "x.x.x.x.x.xox.x."]
+bass = ["1......1..5.....", "1......1..7.5..."]
+arp = ["..5...7...8...5.", "..3...5...7...9."]

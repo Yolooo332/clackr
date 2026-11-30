@@ -102,7 +102,7 @@ keys C-c
 start "" "custom /nope"
 want "missing file is reported" "/nope: No such file"
 start "" "quote"
-want "quote mode" "‹ any ›"
+want "quote mode" "any +short +medium"
 keys C-c
 start "" "time --set tape=letter --set timer=bar --set pace=custom"
 keys -l "abc"; sleep 1.2
@@ -126,7 +126,7 @@ keys -l "$P"
 want "credit is on the results" "en.wikipedia.org/wiki/River"
 keys Escape
 start "" "code sql 2 --seed 3"
-want "code mode" "code .*sql"
+want "code mode" "rust +python .*sql"
 want "enter marks" "↵"
 keys Tab; want "tab gives new code" "↵"
 keys C-c
@@ -146,6 +146,21 @@ want "unknown language lists the known ones" "try rust, python"
 start "" "web biology short --set offline=on"
 want "topic and length from the command line" "biology.*short"
 keys Right; keys C-c
+start "" "cadence normal paper_boats --set sound=off"
+want "cadence waits for a key" "press a key to start"
+want "cadence shows the verse" "dark brown is the river"
+keys x; soon "cadence counts in" "0/69.*●" 3
+soon "the marker sweeps" "▼" 6
+soon "a word passed by is missed" "missed" 6
+keys Tab; want "tab starts the track over" "press a key to start"
+keys C-c
+mkdir -p "$CFG/clackr/songs"
+printf '[ti:Own Song]\n[00:02.00]one two\n[00:04.00]three\n' > "$CFG/clackr/songs/own.lrc"
+start "" "cadence hard own"
+want "cadence with own lyrics" "Own Song"
+keys x; soon "own lyrics run to the end" "rank +D" 12
+keys q
+
 mkdir -p "$CFG/clackr/breach"
 cat > "$CFG/clackr/breach/drill.toml" <<'TOML'
 title = "Drill"
