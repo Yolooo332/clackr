@@ -10,4 +10,4 @@ First release.
 - Breach: six missions at three levels, the same for everyone with the same seed.
 - 20 themes, plus your terminal's own colors; over 40 settings; history and personal bests.
 - Your own themes, word lists, code and missions.
-- macOS and Linux.
+- macOS, Linux and Windows.

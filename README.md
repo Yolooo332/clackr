@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  macOS and Linux &nbsp;·&nbsp; one 3 MB binary &nbsp;·&nbsp; no account, no telemetry &nbsp;·&nbsp; MIT
+  macOS, Linux and Windows &nbsp;·&nbsp; one binary under 4 MB &nbsp;·&nbsp; no account, no telemetry &nbsp;·&nbsp; MIT
 </p>
 
 <p align="center"><img src="docs/demo.svg" alt="A words test, Python code, a Breach mission, and themes" width="784"></p>
@@ -18,8 +18,16 @@ git clone https://github.com/Yolooo332/clackr && clackr/install.sh
 clackr
 ```
 
-That's it: no setup, no config, you are in. (Building needs [Rust](https://rustup.rs); the installer puts one file
-in a folder that is already on your `PATH`.)
+On Windows, in PowerShell:
+
+```powershell
+git clone https://github.com/Yolooo332/clackr
+powershell -ExecutionPolicy Bypass -File clackr\install.ps1
+clackr    # in a new terminal
+```
+
+That's it: no setup, no config, you are in. (Building needs [Rust](https://rustup.rs); the installer writes one file,
+in a folder on your `PATH`. On Windows it adds that folder for you.)
 
 Just start typing. `↑↓` picks a mode, `←→` its length, topic, language or level, and `Tab` gives you a new test.
 Got 60 seconds? `clackr time 60`. Feeling brave? `clackr breach hard`.
@@ -70,9 +78,9 @@ muted syntax colors that light up as you reach it.
 | Key press to finished frame, 99th percentile | 1 ms | **0.12 to 0.15 ms** |
 | Launch to first frame | 10 ms | **under 3 ms** |
 | Frames drawn while you are idle | 0 | **0** |
-| Binary | 5 MB | **3 MB** |
+| Binary | 5 MB | **3 MB** (3.7 MB on x64 Linux and Windows) |
 
-Measured on an Apple silicon Mac, from reading the key to handing the frame to the terminal; your terminal and
+Measured on an Apple silicon Mac (the Linux and Windows machines tried stay under 0.5 ms), from reading the key to handing the frame to the terminal; your terminal and
 screen add their own time. Run `clackr --bench-latency` on yours.
 
 The typing engine handles a key without allocating memory, only changed cells are sent, frames are synchronized
@@ -88,7 +96,7 @@ Over 40 settings: strict modes, blind mode, stop on error, pace caret, tape, liv
 speed, units, caret shapes and more. `Ctrl+S` opens them, `Ctrl+P` finds anything, and `Ctrl+R` shows
 your history and personal bests.
 
-Drop files into `~/.config/clackr/` and they show up in the app:
+Drop files into `~/.config/clackr/` (`%APPDATA%\clackr\` on Windows) and they show up in the app:
 
 | Folder | What | Format |
 |---|---|---|
@@ -101,7 +109,7 @@ Romanian text is shown without diacritics (a, i, s, t), wherever it comes from.
 
 ## Private by default
 
-Your results stay in `~/.local/share/clackr/history.jsonl`. Only **web** mode uses the network: it fetches
+Your results stay in `~/.local/share/clackr/history.jsonl` (`%LOCALAPPDATA%\clackr\data\` on Windows). Only **web** mode uses the network: it fetches
 paragraphs from Wikipedia in the background, at most one request every 10 seconds, and caches them. A test
 never waits for it. Turn it off with `offline = on`, or build with `--no-default-features`.
 
@@ -125,6 +133,7 @@ What's next, including **races with a lobby code** and a **rhythm mode**: [ROADM
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo build --release && tools/e2e.sh    # needs tmux
+python tools/e2e_windows.py target/release/clackr.exe    # on Windows: pip install pywinpty pyte
 LIVE=1 tools/e2e.sh                      # also a few real requests to Wikipedia
 python3 -I tools/check_code.py           # compile the code snippets
 python3 -I tools/record.py docs/demo.svg # record the tour above
