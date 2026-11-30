@@ -13,9 +13,10 @@ fails = 0
 class Run:
     def __init__(self, args, env=None, cmd=None):
         self.dir = tempfile.mkdtemp()
-        e = {**os.environ, "APPDATA": self.dir + "\\r", "LOCALAPPDATA": self.dir + "\\l", **(env or {})}
+        e = {**os.environ, "APPDATA": self.dir + "\\r", "LOCALAPPDATA": self.dir + "\\l"}
         for k in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "TERM", "NO_COLOR"):
             e.pop(k, None)
+        e.update(env or {})
         self.screen = pyte.Screen(100, 24)
         self.stream = pyte.Stream(self.screen)
         self.raw = ""
