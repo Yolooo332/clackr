@@ -19,7 +19,7 @@ class Run:
         self.screen = pyte.Screen(100, 24)
         self.stream = pyte.Stream(self.screen)
         self.raw = ""
-        self.p = PtyProcess.spawn(cmd or f'"{BIN}" {args}', dimensions=(24, 100), env=e)
+        self.p = PtyProcess.spawn(cmd or [BIN, *args.split()], dimensions=(24, 100), env=e)
         threading.Thread(target=self.pump, daemon=True).start()
 
     def pump(self):
@@ -114,13 +114,15 @@ r.ends("breach leaves cleanly")
 
 f = os.path.join(tempfile.mkdtemp(), "t.txt")
 open(f, "wb").write("când vine\r\nșapte, “hello”\r\n".encode())
-r = Run(f'custom "{f}"')
+r = Run(f"custom {f}")
 r.want("a file with Windows line ends, without diacritics", 'cand vine.*sapte, "hello"|cand vine')
 check("no stray characters", not re.search(r"[ăâîșț\r]", r.text()))
 r.keys("\x03")
 r.ends("custom leaves cleanly")
 
-r = Run("", cmd=f'cmd.exe /d /c "type "{f}" | "{BIN}" custom -"')
+bat = f[:-3] + "bat"
+open(bat, "w").write(f'@type "{f}" | "{BIN}" custom -\n')
+r = Run("", cmd=["cmd.exe", "/d", "/c", bat])
 r.want("piped text", "cand vine")
 r.keys("cand")
 r.want("keys work after a pipe", r"\d+/\d+")
