@@ -1,0 +1,253 @@
+=== swap
+void swap(int *a, int *b) {
+    int tmp = *a;
+    *a = *b;
+    *b = tmp;
+}
+=== string length
+size_t length(const char *s) {
+    const char *p = s;
+    while (*p != '\0') {
+        p++;
+    }
+    return (size_t)(p - s);
+}
+=== vector
+typedef struct {
+    int *data;
+    size_t len;
+    size_t cap;
+} Vec;
+int vec_push(Vec *v, int x) {
+    if (v->len == v->cap) {
+        size_t cap = v->cap ? v->cap * 2 : 8;
+        int *p = realloc(v->data, cap * sizeof *p);
+        if (!p) return -1;
+        v->data = p;
+        v->cap = cap;
+    }
+    v->data[v->len++] = x;
+    return 0;
+}
+=== binary search
+int find(const int *a, int n, int want) {
+    int lo = 0, hi = n - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] == want) return mid;
+        if (a[mid] < want) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return -1;
+}
+=== linked list
+struct Node {
+    int value;
+    struct Node *next;
+};
+struct Node *push(struct Node *head, int value) {
+    struct Node *n = malloc(sizeof *n);
+    if (n == NULL) return head;
+    n->value = value;
+    n->next = head;
+    return n;
+}
+=== free list
+struct Item {
+    char *name;
+    struct Item *next;
+};
+void free_all(struct Item *item) {
+    while (item) {
+        struct Item *next = item->next;
+        free(item->name);
+        free(item);
+        item = next;
+    }
+}
+=== read file
+long file_size(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        perror(path);
+        return -1;
+    }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fclose(f);
+    return size;
+}
+=== bubble sort
+void sort(int *a, size_t n) {
+    for (size_t i = 0; i + 1 < n; i++) {
+        for (size_t j = 0; j + 1 < n - i; j++) {
+            if (a[j] > a[j + 1]) {
+                int t = a[j];
+                a[j] = a[j + 1];
+                a[j + 1] = t;
+            }
+        }
+    }
+}
+=== hash
+uint32_t hash(const char *key) {
+    uint32_t h = 2166136261u;
+    for (; *key; key++) {
+        h ^= (unsigned char)*key;
+        h *= 16777619u;
+    }
+    return h;
+}
+=== bits
+int count_bits(unsigned int x) {
+    int n = 0;
+    while (x) {
+        x &= x - 1;
+        n++;
+    }
+    return n;
+}
+=== gcd
+unsigned gcd(unsigned a, unsigned b) {
+    while (b != 0) {
+        unsigned t = a % b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+=== compare
+int by_value(const void *a, const void *b) {
+    int x = *(const int *)a;
+    int y = *(const int *)b;
+    return (x > y) - (x < y);
+}
+=== copy string
+char *copy(const char *s) {
+    size_t n = strlen(s) + 1;
+    char *out = malloc(n);
+    if (out) {
+        memcpy(out, s, n);
+    }
+    return out;
+}
+=== ring buffer
+#define SIZE 64
+static int ring[SIZE];
+static unsigned head, tail;
+bool ring_put(int value) {
+    unsigned next = (head + 1) % SIZE;
+    if (next == tail) return false;
+    ring[head] = value;
+    head = next;
+    return true;
+}
+=== macros
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define LEN(x) (sizeof(x) / sizeof((x)[0]))
+int largest(void) {
+    int list[] = {3, 9, 4};
+    int best = list[0];
+    for (size_t i = 1; i < LEN(list); i++) {
+        best = MAX(best, list[i]);
+    }
+    return best;
+}
+=== tagged union
+enum Kind { INT, TEXT };
+struct Value {
+    enum Kind kind;
+    union {
+        int number;
+        const char *text;
+    } as;
+};
+void show(struct Value v) {
+    switch (v.kind) {
+    case INT: printf("%d\n", v.as.number); break;
+    case TEXT: printf("%s\n", v.as.text); break;
+    }
+}
+=== matrix
+void multiply(int n, double a[n][n], double b[n][n], double c[n][n]) {
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++) {
+            c[i][j] = 0;
+            for (int k = 0; k < n; k++)
+                c[i][j] += a[i][k] * b[k][j];
+        }
+}
+=== reverse
+void reverse(char *s) {
+    size_t i = 0, j = strlen(s);
+    while (i < j) {
+        j--;
+        char c = s[i];
+        s[i++] = s[j];
+        s[j] = c;
+    }
+}
+=== arguments
+int run(int argc, char **argv) {
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--help") == 0) {
+            puts("usage: run [file...]");
+            return 0;
+        }
+        printf("%d: %s\n", i, argv[i]);
+    }
+    return 0;
+}
+=== parse number
+bool parse_int(const char *s, int *out) {
+    char *end;
+    long n = strtol(s, &end, 10);
+    if (end == s || *end != '\0') return false;
+    *out = (int)n;
+    return true;
+}
+=== tree depth
+struct Tree {
+    struct Tree *left, *right;
+};
+int depth(const struct Tree *t) {
+    if (!t) return 0;
+    int l = depth(t->left), r = depth(t->right);
+    return 1 + (l > r ? l : r);
+}
+=== function pointers
+typedef int (*Op)(int, int);
+static int add(int a, int b) { return a + b; }
+static int mul(int a, int b) { return a * b; }
+int apply(char op, int a, int b) {
+    Op f = op == '+' ? add : mul;
+    return f(a, b);
+}
+=== is prime
+bool is_prime(int n) {
+    if (n < 2) return false;
+    for (int i = 2; i * i <= n; i++) {
+        if (n % i == 0) return false;
+    }
+    return true;
+}
+=== trim
+char *trim(char *s) {
+    while (isspace((unsigned char)*s)) s++;
+    char *end = s + strlen(s);
+    while (end > s && isspace((unsigned char)end[-1])) end--;
+    *end = '\0';
+    return s;
+}
+=== arena
+typedef struct {
+    char *base;
+    size_t used, size;
+} Arena;
+void *arena_alloc(Arena *a, size_t n) {
+    n = (n + 15) & ~(size_t)15;
+    if (a->used + n > a->size) return NULL;
+    void *p = a->base + a->used;
+    a->used += n;
+    return p;
+}

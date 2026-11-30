@@ -1,0 +1,6 @@
+name = "tidepool"
+bg = "#0f1c24"
+text = "#d8eef0"
+dim = "#557582"
+accent = "#4fd6be"
+error = "#ff7a6b"

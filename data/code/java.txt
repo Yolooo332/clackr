@@ -1,0 +1,235 @@
+=== clamp
+static int clamp(int x, int lo, int hi) {
+    return Math.max(lo, Math.min(x, hi));
+}
+=== record
+record Point(double x, double y) {
+    double distance(Point other) {
+        double dx = x - other.x;
+        double dy = y - other.y;
+        return Math.sqrt(dx * dx + dy * dy);
+    }
+}
+=== word count
+static Map<String, Integer> count(String text) {
+    Map<String, Integer> counts = new HashMap<>();
+    for (String word : text.split(" ")) {
+        counts.merge(word, 1, Integer::sum);
+    }
+    return counts;
+}
+=== stack
+static class Stack<T> {
+    private final List<T> items = new ArrayList<>();
+    void push(T item) {
+        items.add(item);
+    }
+    T pop() {
+        if (items.isEmpty()) {
+            throw new IllegalStateException("empty");
+        }
+        return items.remove(items.size() - 1);
+    }
+}
+=== binary search
+static int find(int[] list, int want) {
+    int lo = 0, hi = list.length - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) >>> 1;
+        if (list[mid] == want) return mid;
+        if (list[mid] < want) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return -1;
+}
+=== streams
+static List<String> longNames(List<String> names) {
+    return names.stream()
+        .filter(n -> n.length() > 5)
+        .map(String::toUpperCase)
+        .sorted()
+        .collect(Collectors.toList());
+}
+=== interface
+interface Shape {
+    double area();
+    default String describe() {
+        return "area " + area();
+    }
+}
+=== enum
+enum Planet {
+    EARTH(5.97e24), MARS(6.42e23);
+    private final double mass;
+    Planet(double mass) {
+        this.mass = mass;
+    }
+    double mass() {
+        return mass;
+    }
+}
+=== read file
+static List<String> lines(Path path) throws IOException {
+    try (BufferedReader in = Files.newBufferedReader(path)) {
+        List<String> out = new ArrayList<>();
+        String line;
+        while ((line = in.readLine()) != null) {
+            out.add(line.trim());
+        }
+        return out;
+    }
+}
+=== switch
+static String kind(int day) {
+    return switch (day) {
+        case 6, 7 -> "weekend";
+        case 1, 2, 3, 4, 5 -> "weekday";
+        default -> throw new IllegalArgumentException("day " + day);
+    };
+}
+=== fibonacci
+static long fib(int n) {
+    long a = 0, b = 1;
+    for (int i = 0; i < n; i++) {
+        long next = a + b;
+        a = b;
+        b = next;
+    }
+    return a;
+}
+=== cache
+static class Cache<K, V> extends LinkedHashMap<K, V> {
+    private final int limit;
+    Cache(int limit) {
+        super(16, 0.75f, true);
+        this.limit = limit;
+    }
+    @Override
+    protected boolean removeEldestEntry(Map.Entry<K, V> e) {
+        return size() > limit;
+    }
+}
+=== builder
+static class Email {
+    private String to, subject;
+    Email to(String to) {
+        this.to = to;
+        return this;
+    }
+    Email subject(String subject) {
+        this.subject = subject;
+        return this;
+    }
+}
+=== threads
+static int sum(List<Callable<Integer>> jobs) throws Exception {
+    ExecutorService pool = Executors.newFixedThreadPool(4);
+    int total = 0;
+    for (Future<Integer> f : pool.invokeAll(jobs)) {
+        total += f.get();
+    }
+    pool.shutdown();
+    return total;
+}
+=== optional
+static String cityOf(Map<String, String> cities, String name) {
+    return Optional.ofNullable(cities.get(name))
+        .map(String::trim)
+        .filter(c -> !c.isEmpty())
+        .orElse("unknown");
+}
+=== palindrome
+static boolean isPalindrome(String s) {
+    int i = 0, j = s.length() - 1;
+    while (i < j) {
+        if (s.charAt(i++) != s.charAt(j--)) {
+            return false;
+        }
+    }
+    return true;
+}
+=== primes
+static List<Integer> primes(int limit) {
+    boolean[] composite = new boolean[limit + 1];
+    List<Integer> out = new ArrayList<>();
+    for (int n = 2; n <= limit; n++) {
+        if (composite[n]) continue;
+        out.add(n);
+        for (int m = n * 2; m <= limit; m += n) {
+            composite[m] = true;
+        }
+    }
+    return out;
+}
+=== generic max
+static <T extends Comparable<T>> T max(List<T> list) {
+    T best = list.get(0);
+    for (T item : list) {
+        if (item.compareTo(best) > 0) {
+            best = item;
+        }
+    }
+    return best;
+}
+=== tree
+static class Node {
+    int value;
+    Node left, right;
+    Node(int value) {
+        this.value = value;
+    }
+    int depth() {
+        int l = left == null ? 0 : left.depth();
+        int r = right == null ? 0 : right.depth();
+        return 1 + Math.max(l, r);
+    }
+}
+=== custom exception
+static class NotFound extends RuntimeException {
+    private final String key;
+    NotFound(String key) {
+        super("no value for " + key);
+        this.key = key;
+    }
+}
+=== group by
+static Map<Integer, List<String>> byLength(List<String> words) {
+    return words.stream()
+        .collect(Collectors.groupingBy(String::length));
+}
+=== observer
+static class Subject {
+    private final List<Consumer<String>> watchers = new ArrayList<>();
+    void watch(Consumer<String> watcher) {
+        watchers.add(watcher);
+    }
+    void publish(String event) {
+        watchers.forEach(w -> w.accept(event));
+    }
+}
+=== counter
+static class Counter {
+    private final AtomicInteger n = new AtomicInteger();
+    int next() {
+        return n.incrementAndGet();
+    }
+    synchronized void reset() {
+        n.set(0);
+    }
+}
+=== reverse words
+static String reverseWords(String text) {
+    List<String> words = Arrays.asList(text.split(" "));
+    Collections.reverse(words);
+    return String.join(" ", words);
+}
+=== sealed
+sealed interface Result permits Ok, Err {}
+record Ok(String value) implements Result {}
+record Err(String why) implements Result {}
+static String show(Result r) {
+    if (r instanceof Ok ok) {
+        return ok.value();
+    }
+    return "failed";
+}

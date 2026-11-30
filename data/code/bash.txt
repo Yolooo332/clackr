@@ -1,0 +1,158 @@
+=== strict mode
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p build
+echo "Building in $PWD/build"
+=== loop files
+for file in *.log; do
+    [ -e "$file" ] || continue
+    lines=$(wc -l < "$file")
+    echo "$file has $lines lines"
+done
+=== usage
+usage() {
+    echo "usage: $0 [-v] [-o file] input" >&2
+    exit 2
+}
+[ $# -gt 0 ] || usage
+=== options
+verbose=0
+while getopts "vo:" opt; do
+    case $opt in
+        v) verbose=1 ;;
+        o) output=$OPTARG ;;
+        *) exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+=== retry
+retry() {
+    local n=0
+    until "$@"; do
+        n=$((n + 1))
+        [ "$n" -ge 5 ] && return 1
+        sleep "$n"
+    done
+}
+=== temp dir
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp config.yml "$work/"
+tar -czf backup.tar.gz -C "$work" .
+=== read lines
+while IFS=, read -r name email; do
+    printf '%-20s %s\n' "$name" "$email"
+done < users.csv
+=== disk check
+used=$(df -P / | awk 'NR == 2 { print $5 }' | tr -d '%')
+if [ "$used" -gt 90 ]; then
+    echo "disk is ${used}% full" >&2
+    exit 1
+fi
+=== array
+services=(web api worker)
+for s in "${services[@]}"; do
+    echo "restarting $s"
+done
+echo "${#services[@]} restarted"
+=== string edits
+path=/var/log/app/server.log
+echo "${path##*/}"
+echo "${path%/*}"
+echo "${path%.log}.txt"
+echo "${path/app/web}"
+=== require tools
+for tool in git curl jq; do
+    if ! command -v "$tool" > /dev/null; then
+        echo "missing: $tool" >&2
+        exit 1
+    fi
+done
+=== confirm
+read -r -p "Deploy to production? [y/N] " answer
+case $answer in
+    [Yy]*) echo "deploying" ;;
+    *) echo "cancelled"; exit 0 ;;
+esac
+=== top words
+tr -cs 'A-Za-z' '\n' < book.txt |
+    tr 'A-Z' 'a-z' |
+    sort |
+    uniq -c |
+    sort -rn |
+    head -n 10
+=== function
+max() {
+    local best=$1
+    for n in "$@"; do
+        ((n > best)) && best=$n
+    done
+    echo "$best"
+}
+max 3 9 4
+=== heredoc
+cat > hello.conf <<EOF
+server {
+    listen 8080;
+    root /srv/www;
+}
+EOF
+=== counter
+i=1
+while [ "$i" -le 10 ]; do
+    echo "step $i"
+    i=$((i + 1))
+done
+=== rename
+for f in *.jpeg; do
+    [ -f "$f" ] || continue
+    mv -- "$f" "${f%.jpeg}.jpg"
+done
+=== wait for port
+wait_for() {
+    for _ in $(seq 1 30); do
+        nc -z "$1" "$2" && return 0
+        sleep 1
+    done
+    echo "$1:$2 did not open" >&2
+    return 1
+}
+=== parallel
+for host in web1 web2 web3; do
+    ping -c 1 "$host" > "/tmp/$host.txt" &
+done
+wait
+echo "all done"
+=== log helper
+log() {
+    local level=$1
+    shift
+    printf '%s [%s] %s\n' "$(date +%T)" "$level" "$*"
+}
+log info "server started"
+=== associative array
+declare -A ports=([http]=80 [https]=443 [ssh]=22)
+for name in "${!ports[@]}"; do
+    echo "$name uses ${ports[$name]}"
+done
+=== git branch
+branch=$(git rev-parse --abbrev-ref HEAD)
+if [[ $branch == main ]]; then
+    echo "refusing to push to main" >&2
+    exit 1
+fi
+=== find big files
+find . -type f -size +100M -print0 |
+    xargs -0 ls -lh |
+    awk '{ print $5, $9 }'
+=== default values
+host=${HOST:-localhost}
+port=${PORT:-8080}
+: "${TOKEN:?TOKEN must be set}"
+curl -fsS "http://$host:$port/health"
+=== backup
+stamp=$(date +%Y-%m-%d)
+target="backups/$stamp"
+mkdir -p "$target"
+rsync -a --delete src/ "$target/"
+ls -1 backups | head -n -7 | xargs -r -I{} rm -r "backups/{}"

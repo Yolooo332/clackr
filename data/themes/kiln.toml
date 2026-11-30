@@ -1,0 +1,6 @@
+name = "kiln"
+bg = "#201512"
+text = "#fbe9dd"
+dim = "#8b685a"
+accent = "#ff7043"
+error = "#ffca28"

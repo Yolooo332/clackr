@@ -1,0 +1,6 @@
+name = "graphite"
+bg = "#191919"
+text = "#ececec"
+dim = "#737373"
+accent = "#ffffff"
+error = "#ff6666"

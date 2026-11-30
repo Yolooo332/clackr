@@ -1,0 +1,148 @@
+title = "Cold Relay"
+brief = """
+Someone bent a route at {org}. Traffic for {core} is taking the
+long way round. Get on the router {h_rt} at {gw} and straighten it."""
+done = "Traffic for {core} goes straight again."
+
+[prompts]
+local = "{op}@{box}:~$ "
+user = "{h_rt}> "
+priv = "{h_rt}# "
+conf = "{h_rt}(config)# "
+bgp = "{h_rt}(config-router)# "
+
+[[step]]
+stage = "recon"
+at = "local"
+goal = "Follow the path to {db}, a host inside {core}"
+cmd = ["traceroute -n {db}", "mtr -n -r -c 5 {db}"]
+out = """
+1  {gw}  {ms1} ms
+2  {edge}  {ms3} ms   # should not be here
+3  {db}  {ms3} ms"""
+
+[[step]]
+stage = "access"
+at = "local"
+goal = "Log in to the router"
+cmd = ["ssh {user}@{gw}", "ssh -l {user} {gw}"]
+out = "{h_rt} line 2 ready"
+
+[[step]]
+stage = "access"
+at = "user"
+goal = "Ask for full rights"
+cmd = ["enable"]
+out = "privilege level 15"
+
+[[step]]
+stage = "scan"
+level = 2
+at = "priv"
+goal = "List the interfaces"
+cmd = ["show ip interface brief", "show interfaces status"]
+out = """
+Gi0/0  {gw}   up
+Gi0/{n1}  {rt}   up
+Gi0/{n2}  unassigned   up"""
+
+[[step]]
+stage = "scan"
+at = "priv"
+goal = "Find the bad route"
+cmd = ["show ip route static", "show running-config | include ip route"]
+out = """
+S  {core} via {edge}   # tag {n3}, added {time}
+S  {dmz} via {jump}, Gi0/{n1}"""
+
+[[step]]
+stage = "scan"
+level = 3
+at = "priv"
+goal = "See whether a neighbor is announcing it too"
+cmd = ["show ip bgp summary", "show bgp ipv4 unicast summary"]
+out = """
+local AS {asn}
+neighbor {edge}  AS {asn2}  up {n4} days, {n5} prefixes"""
+
+[[step]]
+stage = "access"
+at = "priv"
+goal = "Start changing the configuration"
+cmd = ["configure terminal"]
+out = "one command per line"
+
+[[step]]
+stage = "pivot"
+at = "conf"
+goal = "Remove the route through {edge}"
+cmd = ["no ip route {coren} 255.255.255.0 {edge}"]
+out = "route removed"
+
+[[step]]
+stage = "pivot"
+at = "conf"
+goal = "Add the right one, through {jump}"
+cmd = ["ip route {coren} 255.255.255.0 {jump}", "ip route {coren} 255.255.255.0 {jump} 10"]
+out = "{core} via {jump}"
+
+[[step]]
+stage = "pivot"
+level = 3
+at = "conf"
+goal = "Open the routing process of AS {asn}"
+cmd = ["router bgp {asn}"]
+out = "router {asn}"
+
+[[step]]
+stage = "pivot"
+level = 3
+at = "bgp"
+goal = "Shut the session with {edge}"
+cmd = ["neighbor {edge} shutdown"]
+out = "session with {edge} is administratively down"
+
+[[step]]
+stage = "pivot"
+level = 3
+at = "bgp"
+goal = "Go back one level"
+cmd = ["exit"]
+out = "{h_rt} config"
+
+[[step]]
+stage = "pivot"
+level = 2
+at = "conf"
+goal = "Block {edge} from reaching {core}"
+cmd = ["access-list 1{n6} deny ip host {edge} {coren} 0.0.0.255", "access-list 1{n6} deny ip host {edge} any log"]
+out = "list 1{n6}: 1 entry"
+
+[[step]]
+stage = "clean up"
+at = "conf"
+goal = "Leave configuration mode"
+cmd = ["end"]
+out = "configured from vty by {user}"
+
+[[step]]
+stage = "clean up"
+at = "priv"
+goal = "Check the route"
+cmd = ["show ip route {coren}", "show ip route {core}"]
+out = "{core} via {jump}, 00:00:0{d1}"
+
+[[step]]
+stage = "clean up"
+level = 2
+at = "priv"
+goal = "Save it, or it is gone after a reboot"
+cmd = ["copy running-config startup-config", "write memory"]
+out = "[OK]"
+
+[[step]]
+stage = "clean up"
+at = "priv"
+goal = "Log out"
+cmd = ["exit", "logout"]
+out = "connection to {gw} closed"

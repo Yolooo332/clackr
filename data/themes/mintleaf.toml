@@ -1,0 +1,6 @@
+name = "mintleaf"
+bg = "#eef7f0"
+text = "#1d2b22"
+dim = "#708a79"
+accent = "#0a7349"
+error = "#bd2b1f"

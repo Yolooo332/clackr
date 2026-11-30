@@ -1,0 +1,6 @@
+name = "harbor"
+bg = "#141b2b"
+text = "#e2e8f5"
+dim = "#637392"
+accent = "#f2b84b"
+error = "#ff7182"

@@ -1,0 +1,28 @@
+---
+source: src/app.rs
+expression: mid
+---
+"                                                                                    "
+"                                                                                    "
+"                                                                                    "
+"    trace ━───────────────  0%   5/9   200 wpm                                      "
+"                                                                                    "
+"    pivot   Hop on to the file server                                               "
+"                                                                                    "
+"    gateway 10.254.193.1, dns 10.254.193.1                                          "
+"    onyx@burrow:~$ dig +short heron.drummel.test                                    "
+"    192.0.2.11                                                                      "
+"    onyx@burrow:~$ nmap -Pn -p 1-9000 192.0.2.11                                    "
+"    PORT      STATE   SERVICE                                                       "
+"    2269/tcp  open    ssh                                                           "
+"    443/tcp   closed  https                                                         "
+"    onyx@burrow:~$ ssh -i ~/.ssh/depot_ed25519 -p 2269 lindt@192.0.2.11             "
+"    welcome to heron. last login 12:26 from 10.254.193.1                            "
+"    second interface: 172.18.236.237/24                                             "
+"    lindt@heron:~$ ip neigh show                                                    "
+"    192.168.211.155  02:51:76:c7:af:26  REACHABLE   # osprey                        "
+"    192.168.211.73  02:da:e5:10:a8:f5  STALE                                        "
+"    lindt@heron:~$ ssh -l lindt 192.168.211.155↵                                    "
+"                                                                                    "
+"                                                                                    "
+"                                                                                    "

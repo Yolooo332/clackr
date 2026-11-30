@@ -1,0 +1,202 @@
+=== clamp
+def clamp(value, low, high):
+    """Keep a value inside a range."""
+    return max(low, min(value, high))
+=== word count
+from collections import Counter
+def top_words(text, n=10):
+    words = text.lower().split()
+    return Counter(words).most_common(n)
+=== stack
+class Stack:
+    def __init__(self):
+        self._items = []
+    def push(self, item):
+        self._items.append(item)
+    def pop(self):
+        if not self._items:
+            raise IndexError("stack is empty")
+        return self._items.pop()
+=== binary search
+def find(items, want):
+    lo, hi = 0, len(items)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if items[mid] < want:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo if lo < len(items) and items[lo] == want else None
+=== dataclass
+from dataclasses import dataclass, field
+@dataclass
+class Order:
+    id: int
+    items: list[str] = field(default_factory=list)
+    paid: bool = False
+    def total(self, prices: dict[str, float]) -> float:
+        return sum(prices[i] for i in self.items)
+=== timer
+import time
+from contextlib import contextmanager
+@contextmanager
+def timed(label):
+    start = time.perf_counter()
+    try:
+        yield
+    finally:
+        took = time.perf_counter() - start
+        print(f"{label}: {took:.3f}s")
+=== retry
+def retry(times):
+    def wrap(func):
+        def inner(*args, **kwargs):
+            for attempt in range(times):
+                try:
+                    return func(*args, **kwargs)
+                except OSError:
+                    if attempt == times - 1:
+                        raise
+        return inner
+    return wrap
+=== fibonacci
+def fibonacci():
+    a, b = 0, 1
+    while True:
+        yield a
+        a, b = b, a + b
+=== read json
+import json
+from pathlib import Path
+def load_config(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except FileNotFoundError:
+        return {}
+=== flatten
+def flatten(items):
+    for item in items:
+        if isinstance(item, (list, tuple)):
+            yield from flatten(item)
+        else:
+            yield item
+=== async fetch
+import asyncio
+async def gather_all(jobs, limit=5):
+    gate = asyncio.Semaphore(limit)
+    async def run(job):
+        async with gate:
+            return await job()
+    return await asyncio.gather(*(run(j) for j in jobs))
+=== matrix
+def multiply(a, b):
+    columns = list(zip(*b))
+    return [
+        [sum(x * y for x, y in zip(row, col)) for col in columns]
+        for row in a
+    ]
+=== lru cache
+from functools import lru_cache
+@lru_cache(maxsize=None)
+def ways(steps):
+    if steps < 2:
+        return 1
+    return ways(steps - 1) + ways(steps - 2)
+=== group by
+from collections import defaultdict
+def group_by(items, key):
+    groups = defaultdict(list)
+    for item in items:
+        groups[key(item)].append(item)
+    return dict(groups)
+=== caesar
+def shift_text(text, n):
+    out = []
+    for ch in text:
+        if ch.isalpha():
+            base = ord("A") if ch.isupper() else ord("a")
+            ch = chr((ord(ch) - base + n) % 26 + base)
+        out.append(ch)
+    return "".join(out)
+=== breadth first
+from collections import deque
+def shortest(graph, start, goal):
+    queue, seen = deque([(start, 0)]), {start}
+    while queue:
+        node, dist = queue.popleft()
+        if node == goal:
+            return dist
+        for near in graph[node] - seen:
+            seen.add(near)
+            queue.append((near, dist + 1))
+    return None
+=== csv totals
+import csv
+def totals(path):
+    result = {}
+    with open(path, newline="") as f:
+        for row in csv.DictReader(f):
+            name = row["name"]
+            result[name] = result.get(name, 0) + float(row["amount"])
+    return result
+=== primes
+def primes(limit):
+    sieve = [True] * (limit + 1)
+    for n in range(2, limit + 1):
+        if sieve[n]:
+            yield n
+            for m in range(n * n, limit + 1, n):
+                sieve[m] = False
+=== enum
+from enum import Enum, auto
+class Status(Enum):
+    QUEUED = auto()
+    RUNNING = auto()
+    DONE = auto()
+    @property
+    def finished(self):
+        return self is Status.DONE
+=== argument parser
+import argparse
+def parse_args():
+    parser = argparse.ArgumentParser(description="Resize images")
+    parser.add_argument("files", nargs="+")
+    parser.add_argument("--width", type=int, default=800)
+    parser.add_argument("-v", "--verbose", action="store_true")
+    return parser.parse_args()
+=== vector
+class Vector:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+    def __add__(self, other):
+        return Vector(self.x + other.x, self.y + other.y)
+    def __repr__(self):
+        return f"Vector({self.x}, {self.y})"
+=== quicksort
+def quicksort(items):
+    if len(items) <= 1:
+        return items
+    pivot, *rest = items
+    left = [x for x in rest if x < pivot]
+    right = [x for x in rest if x >= pivot]
+    return quicksort(left) + [pivot] + quicksort(right)
+=== chunks
+def chunks(items, size):
+    for i in range(0, len(items), size):
+        yield items[i:i + size]
+=== merge dicts
+def merge(base, extra):
+    out = dict(base)
+    for key, value in extra.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+=== test
+import unittest
+class ClampTest(unittest.TestCase):
+    def test_inside(self):
+        self.assertEqual(max(0, min(5, 10)), 5)
+    def test_below(self):
+        self.assertEqual(max(0, min(-3, 10)), 0)

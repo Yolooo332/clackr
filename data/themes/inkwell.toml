@@ -1,0 +1,6 @@
+name = "inkwell"
+bg = "#0b0d12"
+text = "#dfe4ee"
+dim = "#586174"
+accent = "#8fa8ff"
+error = "#ff6b7a"

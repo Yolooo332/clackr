@@ -1,0 +1,6 @@
+name = "lavafield"
+bg = "#140c0c"
+text = "#f5dede"
+dim = "#7f5959"
+accent = "#ff5a3c"
+error = "#ffd166"

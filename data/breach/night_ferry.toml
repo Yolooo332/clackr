@@ -1,0 +1,126 @@
+title = "Night Ferry"
+brief = """
+The zone {dom} was changed at {time} and mail now sails to the
+wrong port. The master name server is {dns}. Put the zone back."""
+done = "Mail for {dom} docks where it should."
+
+[prompts]
+local = "{op}@{box}:~$ "
+ns = "{user}@{h_rt}:~$ "
+
+[[step]]
+stage = "recon"
+at = "local"
+goal = "Ask where mail for {dom} goes"
+cmd = ["dig @{dns} {dom} MX +short", "host -t MX {dom} {dns}"]
+out = "10 {token}.{dom}."
+
+[[step]]
+stage = "recon"
+at = "local"
+goal = "Resolve that mail host"
+cmd = ["dig @{dns} {token}.{dom} A +short", "host -t A {token}.{dom} {dns}"]
+out = "{edge}   # not one of ours"
+
+[[step]]
+stage = "recon"
+level = 2
+at = "local"
+goal = "Read the serial number of the zone"
+cmd = ["dig @{dns} {dom} SOA +short", "dig @{dns} {dom} SOA +noall +answer"]
+out = "{h_rt}.{dom}. root.{dom}. {serial} 3600 900 604800 300"
+
+[[step]]
+stage = "scan"
+level = 3
+at = "local"
+goal = "See if the server hands out the whole zone"
+cmd = ["dig @{dns} {dom} AXFR", "host -l {dom} {dns}"]
+out = """
+; transfer failed
+; but {n1} records changed since {time}"""
+
+[[step]]
+stage = "scan"
+at = "local"
+goal = "Find a way in to {dns}"
+cmd = ["nmap -sV -p 1-3000 {dns}", "nmap -p 1-3000 --open {dns}"]
+out = """
+53/tcp    open  domain
+{p_ssh}/tcp  open  ssh   # {user} has the pager tonight"""
+
+[[step]]
+stage = "access"
+at = "local"
+goal = "Log in as {user}"
+cmd = ["ssh -p {p_ssh} {user}@{dns}", "ssh {user}@{dns} -p {p_ssh}"]
+out = "welcome to {h_rt}. zones live in /etc/bind/{dir}"
+
+[[step]]
+stage = "access"
+at = "ns"
+goal = "Compare the zone with last night's copy"
+cmd = ["diff /etc/bind/{dir}/{dom}.bak /etc/bind/{dir}/{dom}.zone"]
+out = """
+< @  IN  MX  10 mail
+> @  IN  MX  10 {token}"""
+
+[[step]]
+stage = "access"
+level = 3
+at = "ns"
+goal = "Find out who changed it"
+cmd = ["grep {token} /var/log/auth.log", "journalctl -u named --grep {token}"]
+out = "{time} session {pid} opened by {token} from {edge}"
+
+[[step]]
+stage = "pivot"
+level = 3
+at = "ns"
+goal = "End that session"
+cmd = ["sudo kill -HUP {pid}", "sudo kill -TERM {pid}"]
+out = "session {pid} closed"
+
+[[step]]
+stage = "pivot"
+at = "ns"
+goal = "Put the old copy back"
+cmd = ["sudo cp /etc/bind/{dir}/{dom}.bak /etc/bind/{dir}/{dom}.zone"]
+out = "{n2} records"
+
+[[step]]
+stage = "pivot"
+level = 2
+at = "ns"
+goal = "Raise the serial from {serial}, or nobody will notice"
+cmd = ["sudo sed -i 's/{serial}/{serial2}/' /etc/bind/{dir}/{dom}.zone"]
+out = "serial {serial2}"
+
+[[step]]
+stage = "pivot"
+at = "ns"
+goal = "Check the zone for mistakes"
+cmd = ["named-checkzone {dom} /etc/bind/{dir}/{dom}.zone"]
+out = "zone {dom}/IN: OK"
+
+[[step]]
+stage = "pivot"
+at = "ns"
+goal = "Load it"
+cmd = ["sudo rndc reload {dom}", "sudo rndc reload {dom} IN"]
+out = "zone reload queued"
+
+[[step]]
+stage = "clean up"
+level = 2
+at = "ns"
+goal = "Shut out {edge}"
+cmd = ["sudo ufw deny from {edge}", "sudo ufw insert 1 deny from {edge}"]
+out = "rule added"
+
+[[step]]
+stage = "clean up"
+at = "ns"
+goal = "Log out"
+cmd = ["exit", "logout"]
+out = "connection to {dns} closed"

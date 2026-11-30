@@ -1,0 +1,270 @@
+=== clamp
+func clamp(x, lo, hi int) int {
+	if x < lo {
+		return lo
+	}
+	if x > hi {
+		return hi
+	}
+	return x
+}
+=== word count
+func countWords(text string) map[string]int {
+	counts := make(map[string]int)
+	for _, w := range strings.Fields(text) {
+		counts[w]++
+	}
+	return counts
+}
+=== stack
+type Stack[T any] struct {
+	items []T
+}
+func (s *Stack[T]) Push(v T) {
+	s.items = append(s.items, v)
+}
+func (s *Stack[T]) Pop() (T, bool) {
+	var zero T
+	if len(s.items) == 0 {
+		return zero, false
+	}
+	v := s.items[len(s.items)-1]
+	s.items = s.items[:len(s.items)-1]
+	return v, true
+}
+=== handler
+func health(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "bad method", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprint(w, `{"status":"ok"}`)
+}
+=== worker pool
+func process(jobs []int, workers int) int {
+	var wg sync.WaitGroup
+	ch, out := make(chan int), make(chan int, len(jobs))
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range ch {
+				out <- j * j
+			}
+		}()
+	}
+	for _, j := range jobs {
+		ch <- j
+	}
+	close(ch)
+	wg.Wait()
+	return len(out)
+}
+=== read file
+func readLines(path string) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	defer f.Close()
+	var lines []string
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		lines = append(lines, scanner.Text())
+	}
+	return lines, scanner.Err()
+}
+=== shape interface
+type Shape interface {
+	Area() float64
+}
+type Rect struct{ W, H float64 }
+func (r Rect) Area() float64 { return r.W * r.H }
+func total(shapes []Shape) (sum float64) {
+	for _, s := range shapes {
+		sum += s.Area()
+	}
+	return sum
+}
+=== timeout
+func withTimeout(d time.Duration, f func() error) error {
+	done := make(chan error, 1)
+	go func() { done <- f() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(d):
+		return errors.New("timed out")
+	}
+}
+=== gcd
+func gcd(a, b int) int {
+	for b != 0 {
+		a, b = b, a%b
+	}
+	return a
+}
+=== reverse
+func reverse(s string) string {
+	r := []rune(s)
+	for i, j := 0, len(r)-1; i < j; i, j = i+1, j-1 {
+		r[i], r[j] = r[j], r[i]
+	}
+	return string(r)
+}
+=== safe counter
+type Counter struct {
+	mu sync.Mutex
+	n map[string]int
+}
+func (c *Counter) Inc(key string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.n[key]++
+}
+=== filter
+func filter[T any](list []T, keep func(T) bool) []T {
+	var out []T
+	for _, v := range list {
+		if keep(v) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+=== json
+type Config struct {
+	Host string `json:"host"`
+	Port int `json:"port"`
+}
+func parse(data []byte) (Config, error) {
+	cfg := Config{Port: 8080}
+	err := json.Unmarshal(data, &cfg)
+	return cfg, err
+}
+=== primes
+func primes(limit int) []int {
+	composite := make([]bool, limit+1)
+	var out []int
+	for n := 2; n <= limit; n++ {
+		if composite[n] {
+			continue
+		}
+		out = append(out, n)
+		for m := n * n; m <= limit; m += n {
+			composite[m] = true
+		}
+	}
+	return out
+}
+=== middleware
+func logging(next http.Handler) http.Handler {
+	f := func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		log.Println(r.Method, r.URL.Path, time.Since(start))
+	}
+	return http.HandlerFunc(f)
+}
+=== tree
+type Node struct {
+	Val int
+	Left, Right *Node
+}
+func (n *Node) Insert(v int) *Node {
+	if n == nil {
+		return &Node{Val: v}
+	}
+	if v < n.Val {
+		n.Left = n.Left.Insert(v)
+	} else {
+		n.Right = n.Right.Insert(v)
+	}
+	return n
+}
+=== custom error
+type NotFound struct {
+	Name string
+}
+func (e NotFound) Error() string {
+	return fmt.Sprintf("%q was not found", e.Name)
+}
+=== generator
+func squares(ctx context.Context) <-chan int {
+	ch := make(chan int)
+	go func() {
+		defer close(ch)
+		for i := 0; ; i++ {
+			select {
+			case ch <- i * i:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return ch
+}
+=== environment
+func env(key, fallback string) string {
+	if v, ok := os.LookupEnv(key); ok {
+		return v
+	}
+	return fallback
+}
+=== enum
+type Level int
+const (
+	Debug Level = iota
+	Info
+	Warn
+)
+func (l Level) String() string {
+	return [...]string{"debug", "info", "warn"}[l]
+}
+=== retry
+func retry(times int, f func() error) (err error) {
+	for i := 0; i < times; i++ {
+		if err = f(); err == nil {
+			return nil
+		}
+		time.Sleep(time.Duration(i+1) * time.Second)
+	}
+	return err
+}
+=== sort people
+type Person struct {
+	Name string
+	Age int
+}
+func byAge(people []Person) {
+	sort.Slice(people, func(i, j int) bool {
+		return people[i].Age < people[j].Age
+	})
+}
+=== table test
+func TestDouble(t *testing.T) {
+	cases := map[int]int{1: 2, 5: 10, -3: -6}
+	for in, want := range cases {
+		if got := in * 2; got != want {
+			t.Errorf("double(%d) = %d, want %d", in, got, want)
+		}
+	}
+}
+=== max
+func maxOf(first int, rest ...int) int {
+	best := first
+	for _, v := range rest {
+		if v > best {
+			best = v
+		}
+	}
+	return best
+}
+=== set
+type Set map[string]struct{}
+func (s Set) Add(v string) { s[v] = struct{}{} }
+func (s Set) Has(v string) bool {
+	_, ok := s[v]
+	return ok
+}

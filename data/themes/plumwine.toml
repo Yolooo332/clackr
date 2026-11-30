@@ -1,0 +1,6 @@
+name = "plumwine"
+bg = "#1d0f18"
+text = "#f6e1ec"
+dim = "#86607a"
+accent = "#ff7eb6"
+error = "#ffb454"

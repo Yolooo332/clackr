@@ -1,0 +1,6 @@
+name = "ember"
+bg = "#1c1614"
+text = "#f2e3d3"
+dim = "#7d675a"
+accent = "#ff9b54"
+error = "#ef476f"

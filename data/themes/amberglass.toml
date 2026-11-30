@@ -1,0 +1,6 @@
+name = "amberglass"
+bg = "#15100a"
+text = "#ffe2b0"
+dim = "#82673f"
+accent = "#ffb627"
+error = "#ff6459"

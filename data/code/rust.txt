@@ -1,0 +1,253 @@
+=== clamp
+pub fn clamp(x: i32, lo: i32, hi: i32) -> i32 {
+    if x < lo {
+        lo
+    } else if x > hi {
+        hi
+    } else {
+        x
+    }
+}
+=== word count
+pub fn count_words(text: &str) -> HashMap<&str, usize> {
+    let mut counts = HashMap::new();
+    for word in text.split_whitespace() {
+        *counts.entry(word).or_insert(0) += 1;
+    }
+    counts
+}
+=== stack
+pub struct Stack<T> {
+    items: Vec<T>,
+}
+impl<T> Stack<T> {
+    pub fn push(&mut self, item: T) {
+        self.items.push(item);
+    }
+    pub fn pop(&mut self) -> Option<T> {
+        self.items.pop()
+    }
+}
+=== binary search
+pub fn find(list: &[u32], want: u32) -> Option<usize> {
+    let (mut lo, mut hi) = (0, list.len());
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        match list[mid].cmp(&want) {
+            Ordering::Equal => return Some(mid),
+            Ordering::Less => lo = mid + 1,
+            Ordering::Greater => hi = mid,
+        }
+    }
+    None
+}
+=== shapes
+pub enum Shape {
+    Circle(f64),
+    Rect { w: f64, h: f64 },
+}
+pub fn area(shape: &Shape) -> f64 {
+    match shape {
+        Shape::Circle(r) => 3.14159 * r * r,
+        Shape::Rect { w, h } => w * h,
+    }
+}
+=== read lines
+pub fn read_lines(path: &Path) -> io::Result<Vec<String>> {
+    let file = File::open(path)?;
+    let reader = BufReader::new(file);
+    reader.lines().collect()
+}
+=== iterator
+pub struct Countdown(u32);
+impl Iterator for Countdown {
+    type Item = u32;
+    fn next(&mut self) -> Option<u32> {
+        if self.0 == 0 {
+            return None;
+        }
+        self.0 -= 1;
+        Some(self.0)
+    }
+}
+=== gcd
+pub fn gcd(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+=== parse pair
+pub fn parse_pair(s: &str) -> Option<(i32, i32)> {
+    let (a, b) = s.split_once(',')?;
+    let a = a.trim().parse().ok()?;
+    let b = b.trim().parse().ok()?;
+    Some((a, b))
+}
+=== display
+pub struct Point {
+    x: i32,
+    y: i32,
+}
+impl fmt::Display for Point {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "({}, {})", self.x, self.y)
+    }
+}
+=== threads
+pub fn parallel_sum(parts: Vec<Vec<u64>>) -> u64 {
+    let workers: Vec<_> = parts
+        .into_iter()
+        .map(|p| thread::spawn(move || p.iter().sum::<u64>()))
+        .collect();
+    workers.into_iter().map(|w| w.join().unwrap()).sum()
+}
+=== channel
+pub fn produce(n: u32) -> mpsc::Receiver<u32> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        for i in 0..n {
+            if tx.send(i * i).is_err() {
+                break;
+            }
+        }
+    });
+    rx
+}
+=== generic max
+pub fn largest<T: PartialOrd + Copy>(list: &[T]) -> Option<T> {
+    let mut best = *list.first()?;
+    for &item in list {
+        if item > best {
+            best = item;
+        }
+    }
+    Some(best)
+}
+=== error type
+#[derive(Debug)]
+pub enum LoadError {
+    Missing(String),
+    Parse { line: usize, text: String },
+}
+impl From<io::Error> for LoadError {
+    fn from(e: io::Error) -> Self {
+        LoadError::Missing(e.to_string())
+    }
+}
+=== sieve
+pub fn primes(limit: usize) -> Vec<usize> {
+    let mut composite = vec![false; limit + 1];
+    let mut found = Vec::new();
+    for n in 2..=limit {
+        if composite[n] {
+            continue;
+        }
+        found.push(n);
+        for m in (n * n..=limit).step_by(n) {
+            composite[m] = true;
+        }
+    }
+    found
+}
+=== palindrome
+pub fn is_palindrome(text: &str) -> bool {
+    let clean: Vec<char> = text
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    clean.iter().eq(clean.iter().rev())
+}
+=== builder
+#[derive(Default)]
+pub struct Request {
+    url: String,
+    retries: u8,
+}
+impl Request {
+    pub fn url(mut self, url: &str) -> Self {
+        self.url = url.to_string();
+        self
+    }
+    pub fn retries(mut self, n: u8) -> Self {
+        self.retries = n;
+        self
+    }
+}
+=== trait
+pub trait Speak {
+    fn name(&self) -> String;
+    fn greet(&self) -> String {
+        format!("Hello, I am {}", self.name())
+    }
+}
+=== fibonacci
+pub fn fib(n: u32) -> u64 {
+    let (mut a, mut b) = (0u64, 1u64);
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+=== shared counter
+pub fn tally(n: usize) -> usize {
+    let total = Arc::new(Mutex::new(0));
+    thread::scope(|s| {
+        for _ in 0..n {
+            s.spawn(|| *total.lock().unwrap() += 1);
+        }
+    });
+    *total.lock().unwrap()
+}
+=== linked list
+pub enum List {
+    Node(i32, Box<List>),
+    Nil,
+}
+impl List {
+    pub fn sum(&self) -> i32 {
+        match self {
+            List::Node(v, rest) => v + rest.sum(),
+            List::Nil => 0,
+        }
+    }
+}
+=== hex
+pub fn to_hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
+}
+=== longest
+pub fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {
+    if a.len() >= b.len() { a } else { b }
+}
+=== group by length
+pub fn by_length(words: &[&str]) -> BTreeMap<usize, Vec<String>> {
+    let mut groups: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    for w in words {
+        groups.entry(w.len()).or_default().push(w.to_string());
+    }
+    groups
+}
+=== state machine
+#[derive(Clone, Copy)]
+pub enum Light {
+    Red,
+    Green,
+    Yellow,
+}
+impl Light {
+    pub fn next(self) -> Self {
+        match self {
+            Light::Red => Light::Green,
+            Light::Green => Light::Yellow,
+            Light::Yellow => Light::Red,
+        }
+    }
+}

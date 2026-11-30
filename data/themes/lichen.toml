@@ -1,0 +1,6 @@
+name = "lichen"
+bg = "#1a1d1a"
+text = "#e6ece0"
+dim = "#6f7a6b"
+accent = "#c8d96f"
+error = "#f2786d"

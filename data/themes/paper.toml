@@ -1,0 +1,6 @@
+name = "paper"
+bg = "#f5efe2"
+text = "#2f2a26"
+dim = "#8f8577"
+accent = "#b5481f"
+error = "#c2182f"

@@ -1,0 +1,6 @@
+name = "saltflat"
+bg = "#f7f5f0"
+text = "#26292c"
+dim = "#85888a"
+accent = "#00707c"
+error = "#c0262d"

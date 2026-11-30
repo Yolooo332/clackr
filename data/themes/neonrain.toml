@@ -1,0 +1,6 @@
+name = "neonrain"
+bg = "#120e1f"
+text = "#e9e4ff"
+dim = "#665c8c"
+accent = "#ff5fd2"
+error = "#ff4d4d"

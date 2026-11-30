@@ -1,0 +1,6 @@
+name = "signal"
+bg = "#0c120c"
+text = "#d6f5d6"
+dim = "#4f7a52"
+accent = "#5dff7a"
+error = "#ff5c5c"

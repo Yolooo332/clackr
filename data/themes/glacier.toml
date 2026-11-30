@@ -1,0 +1,6 @@
+name = "glacier"
+bg = "#101820"
+text = "#e4f1fa"
+dim = "#5f788c"
+accent = "#7cc7ff"
+error = "#ff7d8c"

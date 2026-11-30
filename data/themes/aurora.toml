@@ -1,0 +1,6 @@
+name = "aurora"
+bg = "#0d1520"
+text = "#dff5ee"
+dim = "#557a7d"
+accent = "#6ef0b5"
+error = "#ff7aa8"

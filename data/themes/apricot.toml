@@ -1,0 +1,6 @@
+name = "apricot"
+bg = "#fff3e6"
+text = "#33241a"
+dim = "#957d6b"
+accent = "#b34700"
+error = "#b3123f"

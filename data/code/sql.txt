@@ -1,0 +1,148 @@
+=== select
+SELECT name, email
+FROM users
+WHERE active = 1
+ORDER BY name
+LIMIT 20;
+=== join
+SELECT o.id, u.name, o.total
+FROM orders AS o
+JOIN users AS u ON u.id = o.user_id
+WHERE o.total > 100;
+=== group
+SELECT country, COUNT(*) AS people
+FROM users
+GROUP BY country
+HAVING COUNT(*) > 10
+ORDER BY people DESC;
+=== create users
+CREATE TABLE users (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT UNIQUE,
+  country TEXT DEFAULT 'unknown',
+  active INTEGER DEFAULT 1,
+  created_at TEXT
+);
+=== create orders
+CREATE TABLE orders (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER REFERENCES users (id),
+  total NUMERIC CHECK (total >= 0),
+  status TEXT,
+  created_at TEXT
+);
+=== insert
+INSERT INTO users (name, email, country)
+VALUES
+  ('Ada', 'ada@example.com', 'UK'),
+  ('Linus', 'linus@example.com', 'FI');
+=== update
+UPDATE orders
+SET status = 'shipped'
+WHERE status = 'paid'
+  AND created_at < '2026-01-01';
+=== delete
+DELETE FROM orders
+WHERE status = 'cancelled'
+  AND total = 0;
+=== left join
+SELECT u.name, COUNT(o.id) AS orders
+FROM users AS u
+LEFT JOIN orders AS o ON o.user_id = u.id
+GROUP BY u.id
+ORDER BY orders DESC;
+=== subquery
+SELECT name
+FROM users
+WHERE id IN (
+  SELECT user_id
+  FROM orders
+  WHERE total > 500
+);
+=== exists
+SELECT u.name
+FROM users AS u
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM orders AS o
+  WHERE o.user_id = u.id
+);
+=== case
+SELECT id,
+  CASE
+    WHEN total >= 1000 THEN 'large'
+    WHEN total >= 100 THEN 'medium'
+    ELSE 'small'
+  END AS size
+FROM orders;
+=== common table
+WITH spend AS (
+  SELECT user_id, SUM(total) AS amount
+  FROM orders
+  GROUP BY user_id
+)
+SELECT u.name, s.amount
+FROM spend AS s
+JOIN users AS u ON u.id = s.user_id
+WHERE s.amount > 250;
+=== rank
+SELECT user_id, total,
+  RANK() OVER (
+    PARTITION BY user_id
+    ORDER BY total DESC
+  ) AS place
+FROM orders;
+=== running total
+SELECT created_at, total,
+  SUM(total) OVER (ORDER BY created_at) AS running
+FROM orders
+WHERE user_id = 7;
+=== index
+CREATE INDEX idx_orders_user
+ON orders (user_id, created_at);
+=== upsert
+INSERT INTO users (id, name, email)
+VALUES (1, 'Ada', 'ada@example.com')
+ON CONFLICT (id) DO UPDATE
+SET name = excluded.name,
+  email = excluded.email;
+=== view
+CREATE VIEW open_orders AS
+SELECT id, user_id, total
+FROM orders
+WHERE status NOT IN ('shipped', 'cancelled');
+=== union
+SELECT email FROM users WHERE country = 'RO'
+UNION
+SELECT email FROM users WHERE active = 1
+ORDER BY email;
+=== transaction
+BEGIN;
+UPDATE orders SET total = total - 50 WHERE id = 1;
+UPDATE orders SET total = total + 50 WHERE id = 2;
+COMMIT;
+=== recursive
+WITH RECURSIVE counter(n) AS (
+  SELECT 1
+  UNION ALL
+  SELECT n + 1 FROM counter WHERE n < 10
+)
+SELECT n, n * n AS square FROM counter;
+=== null handling
+SELECT name, COALESCE(email, 'no email') AS contact
+FROM users
+WHERE email IS NULL
+  OR email LIKE '%@example.com';
+=== between
+SELECT DATE(created_at) AS day, AVG(total) AS average
+FROM orders
+WHERE total BETWEEN 10 AND 500
+GROUP BY day;
+=== alter
+ALTER TABLE users
+ADD COLUMN last_login TEXT;
+=== lag
+SELECT id, total,
+  total - LAG(total) OVER (ORDER BY id) AS change
+FROM orders;

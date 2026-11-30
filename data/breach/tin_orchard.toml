@@ -1,0 +1,132 @@
+title = "Tin Orchard"
+brief = """
+{org} locked a grower out of their own harvest records. The API at
+{web} port {p_web} still listens. Get one table back for the grower."""
+done = "The harvest is back with the one who grew it."
+
+[prompts]
+local = "{op}@{box}:~$ "
+jump = "{user}@{h_jump}:~$ "
+sql = "{dbn}=> "
+
+[[step]]
+stage = "recon"
+at = "local"
+goal = "See what the API says about itself"
+cmd = ["curl -s http://{web}:{p_web}/status", "curl -fsS http://{web}:{p_web}/status"]
+out = '{{"service": "orchard", "host": "{h_jump}", "ssh": {p_ssh}}}'
+
+[[step]]
+stage = "recon"
+level = 2
+at = "local"
+goal = "Look at the headers too"
+cmd = ["curl -sI http://{web}:{p_web}/", "curl -s -o /dev/null -D - http://{web}:{p_web}/"]
+out = """
+HTTP/1.1 200 OK
+X-Backend: {db}"""
+
+[[step]]
+stage = "scan"
+level = 3
+at = "local"
+goal = "Look for open paths"
+cmd = ["curl -s http://{web}:{p_web}/robots.txt", "curl -s http://{web}:{p_web}/sitemap.xml"]
+out = "/export/{dir} (token required)"
+
+[[step]]
+stage = "access"
+at = "local"
+goal = "Ask for the grower's token"
+cmd = ["curl -s -X POST -d user={user} http://{web}:{p_web}/token", "curl -s -d user={user} http://{web}:{p_web}/token"]
+out = '{{"token": "{token}", "expires": 900}}'
+
+[[step]]
+stage = "access"
+at = "local"
+goal = "Use it to read where the records are kept"
+cmd = ["curl -s -H 'X-Token: {token}' http://{web}:{p_web}/where"]
+out = '{{"db": "{dbn}", "at": "{db}", "port": {p_db}}}'
+
+[[step]]
+stage = "pivot"
+at = "local"
+goal = "Log in to {h_jump}; the database is behind it"
+cmd = ["ssh -p {p_ssh} {user}@{web}", "ssh {user}@{web} -p {p_ssh}"]
+out = "welcome to {h_jump}, {user}"
+
+[[step]]
+stage = "pivot"
+level = 2
+at = "jump"
+goal = "Check that the database answers"
+cmd = ["pg_isready -h {db} -p {p_db}", "nc -zv {db} {p_db}"]
+out = "{db}:{p_db} - accepting connections"
+
+[[step]]
+stage = "pivot"
+at = "jump"
+goal = "Open the database"
+cmd = ["psql -h {db} -p {p_db} -U {user} {dbn}", "psql -h {db} -p {p_db} -U {user} -d {dbn}"]
+out = "connected to {dbn} as {user}"
+
+[[step]]
+stage = "scan"
+at = "sql"
+goal = "List the tables"
+cmd = ["\\dt", "\\dt public.*"]
+out = """
+public | harvest_{n1} | table
+public | trees | table"""
+
+[[step]]
+stage = "scan"
+level = 3
+at = "sql"
+goal = "Count the rows"
+cmd = ["select count(*) from harvest_{n1};", "select count(id) from harvest_{n1};"]
+out = "{kb}"
+
+[[step]]
+stage = "exfiltrate"
+at = "sql"
+goal = "Write the table to a file"
+cmd = ["\\copy harvest_{n1} to '/tmp/{file}.csv' csv header"]
+out = "COPY {kb}"
+
+[[step]]
+stage = "exfiltrate"
+at = "sql"
+goal = "Leave the database"
+cmd = ["\\q", "exit"]
+out = "bye"
+
+[[step]]
+stage = "exfiltrate"
+level = 2
+at = "jump"
+goal = "Make it smaller"
+cmd = ["gzip -k /tmp/{file}.csv", "gzip -9 -k /tmp/{file}.csv"]
+out = "{n2}% saved"
+
+[[step]]
+stage = "exfiltrate"
+at = "jump"
+goal = "Send it to the grower's drop box"
+cmd = ["curl -s -T /tmp/{file}.csv http://{web}:{p_web}/drop/{token}"]
+out = "stored {file}.csv"
+
+[[step]]
+stage = "clean up"
+level = 3
+at = "jump"
+goal = "Remove the copies"
+cmd = ["rm -f /tmp/{file}.csv /tmp/{file}.csv.gz", "rm -f /tmp/{file}.*"]
+out = "removed"
+
+[[step]]
+stage = "clean up"
+at = "jump"
+goal = "Log out"
+cmd = ["exit", "logout"]
+out = "connection to {web} closed"

@@ -1,0 +1,134 @@
+title = "Paper Lantern"
+brief = """
+{org} copied a ledger that is not theirs. It sits on a file server
+behind their jump host. Bring it home and leave no mess."""
+done = "The ledger is home. Nobody at {org} noticed."
+
+[prompts]
+local = "{op}@{box}:~$ "
+jump = "{user}@{h_jump}:~$ "
+files = "{user}@{h_files}:~$ "
+
+[[step]]
+stage = "recon"
+at = "local"
+goal = "Find out which address you have on {if}"
+cmd = ["ip -4 addr show {if}", "ip -br addr show dev {if}"]
+out = """
+{if}  UP  {me}/24  brd {lanb}
+gateway {gw}, dns {gw}"""
+
+[[step]]
+stage = "recon"
+level = 2
+at = "local"
+goal = "Make sure the gateway answers"
+cmd = ["ping -c 3 {gw}", "ping -c 3 -W 1 {gw}"]
+out = """
+3 packets transmitted, 3 received, 0% packet loss
+rtt min/avg/max = {ms1}/{ms2}/{ms3} ms"""
+
+[[step]]
+stage = "recon"
+at = "local"
+goal = "Look up the front door of {dom}"
+cmd = ["dig +short {h_jump}.{dom}", "dig @{gw} {h_jump}.{dom} +short"]
+out = "{edge}"
+
+[[step]]
+stage = "scan"
+at = "local"
+goal = "See which ports are open at {edge}"
+cmd = ["nmap -Pn -p 1-9000 {edge}", "nmap -sT -p- {edge}"]
+out = """
+PORT      STATE   SERVICE
+{p_ssh}/tcp  open    ssh
+443/tcp   closed  https"""
+
+[[step]]
+stage = "scan"
+level = 3
+at = "local"
+goal = "Read the banner on port {p_ssh}"
+cmd = ["nc -v -w 2 {edge} {p_ssh}", "ncat -v {edge} {p_ssh}"]
+out = """
+connected to {edge}:{p_ssh}
+{h_jump}.{dom}: staff only. key file: {key}. login: {user}"""
+
+[[step]]
+stage = "access"
+level = 2
+at = "local"
+goal = "Lock down the key {key}, or ssh will refuse it"
+cmd = ["chmod 600 ~/.ssh/{key}", "chmod u=rw,go= ~/.ssh/{key}"]
+out = "~/.ssh/{key}: mode is now 0600"
+
+[[step]]
+stage = "access"
+at = "local"
+goal = "Log in to the jump host as {user}, with the key {key}"
+cmd = ["ssh -i ~/.ssh/{key} -p {p_ssh} {user}@{edge}"]
+out = """
+welcome to {h_jump}. last login {time} from {gw}
+second interface: {jump}/24"""
+
+[[step]]
+stage = "pivot"
+at = "jump"
+goal = "Find the file server on the inner network"
+cmd = ["arp -n", "ip neigh show"]
+out = """
+{files}  {mac}  REACHABLE   # {h_files}
+{db}  {mac2}  STALE"""
+
+[[step]]
+stage = "pivot"
+level = 3
+at = "jump"
+goal = "Check that {h_files} has ssh open"
+cmd = ["nc -zv {files} 22", "nmap -p 22 {files}"]
+out = "{files} port 22: open"
+
+[[step]]
+stage = "pivot"
+at = "jump"
+goal = "Hop on to the file server"
+cmd = ["ssh {user}@{files}", "ssh -l {user} {files}"]
+out = "welcome to {h_files}. disk {n1}% full"
+
+[[step]]
+stage = "exfiltrate"
+at = "files"
+goal = "Find the ledger"
+cmd = ["find /srv -name '*.ledger'", "find /srv -type f -name '*.ledger'"]
+out = "/srv/{dir}/{file}.ledger"
+
+[[step]]
+stage = "exfiltrate"
+level = 2
+at = "files"
+goal = "Take its checksum, to compare later"
+cmd = ["sha256sum /srv/{dir}/{file}.ledger"]
+out = "{hash}  /srv/{dir}/{file}.ledger"
+
+[[step]]
+stage = "exfiltrate"
+at = "files"
+goal = "Send the ledger to your machine at {me}"
+cmd = ["scp /srv/{dir}/{file}.ledger {op}@{me}:inbox/", "rsync -az /srv/{dir}/{file}.ledger {op}@{me}:inbox/"]
+out = "{file}.ledger   100%   {kb}KB   00:01"
+
+[[step]]
+stage = "clean up"
+level = 3
+at = "files"
+goal = "Remove the list you left, /tmp/{token}.lst"
+cmd = ["rm -f /tmp/{token}.lst", "shred -u /tmp/{token}.lst"]
+out = "removed /tmp/{token}.lst"
+
+[[step]]
+stage = "clean up"
+at = "files"
+goal = "Clear the shell history and leave"
+cmd = ["history -c && exit", "unset HISTFILE && exit"]
+out = "connection to {files} closed"

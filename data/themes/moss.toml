@@ -1,0 +1,6 @@
+name = "moss"
+bg = "#171c14"
+text = "#e3ead6"
+dim = "#68765a"
+accent = "#a9cc5c"
+error = "#e8705f"

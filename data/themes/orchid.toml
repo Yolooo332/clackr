@@ -1,0 +1,6 @@
+name = "orchid"
+bg = "#1a131d"
+text = "#f3e6f5"
+dim = "#7d6685"
+accent = "#d38bff"
+error = "#ff6f91"

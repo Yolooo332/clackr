@@ -1,0 +1,127 @@
+title = "Glass Harbor"
+brief = """
+A camera at {org} is calling out to a stranger every minute.
+You sit on the firewall {h_jump}. Find it, cut it off, keep proof."""
+done = "The harbor is quiet. The capture is on its way to the owner."
+
+[prompts]
+local = "{op}@{box}:~$ "
+root = "root@{h_jump}:~# "
+
+[[step]]
+stage = "recon"
+at = "local"
+goal = "Get on the firewall at {gw}"
+cmd = ["ssh root@{gw}", "ssh -l root {gw}"]
+out = """
+{h_jump}: up {n1} days
+inside {if} {lan}, outside {if2} {ext}"""
+
+[[step]]
+stage = "recon"
+level = 2
+at = "root"
+goal = "Count the hosts inside"
+cmd = ["nmap -sn {lan}", "fping -a -q -g {lan}"]
+out = "{n2} hosts up"
+
+[[step]]
+stage = "scan"
+at = "root"
+goal = "Watch new connections leaving on {if2}"
+cmd = ["tcpdump -ni {if2} -c 5 'tcp[13] & 2 != 0'", "tcpdump -ni {if2} -c 5 tcp and not port 443"]
+out = """
+{cam}.{p_hi} > {edge}.{p_web}: Flags [S], length 0
+{cam}.{p_hi} > {edge}.{p_web}: Flags [S], length 0"""
+
+[[step]]
+stage = "scan"
+level = 3
+at = "root"
+goal = "Ask who owns the name behind {edge}"
+cmd = ["dig -x {edge} +short", "host {edge} {gw}"]
+out = "{token}.drift.test"
+
+[[step]]
+stage = "scan"
+at = "root"
+goal = "Find the hardware address of {cam}"
+cmd = ["ip neigh show {cam}", "arp -n {cam}"]
+out = "{cam} dev {if} lladdr {mac} REACHABLE"
+
+[[step]]
+stage = "access"
+at = "root"
+goal = "Keep proof: save the traffic to {edge}"
+cmd = ["tcpdump -ni {if2} -c 200 -w /root/{file}.pcap host {edge}"]
+out = "200 packets captured to /root/{file}.pcap"
+
+[[step]]
+stage = "access"
+level = 2
+at = "root"
+goal = "Look inside the capture"
+cmd = ["tcpdump -nr /root/{file}.pcap -A | head -n 20", "tshark -r /root/{file}.pcap -c 20"]
+out = """
+GET /beat?id={token}
+every 60 s, {n3} bytes each"""
+
+[[step]]
+stage = "pivot"
+at = "root"
+goal = "Stop {cam} from reaching {edge}"
+cmd = ["iptables -I FORWARD -s {cam} -d {edge} -j DROP", "iptables -I FORWARD 1 -s {cam} -d {edge} -j REJECT"]
+out = "FORWARD: rule 1 added"
+
+[[step]]
+stage = "pivot"
+level = 3
+at = "root"
+goal = "Let the camera keep its recorder at {files}, nothing else"
+cmd = ["iptables -I FORWARD -s {cam} ! -d {files} -j DROP"]
+out = "FORWARD: rule 1 added"
+
+[[step]]
+stage = "pivot"
+level = 2
+at = "root"
+goal = "Log anything else that tries {edge}"
+cmd = ["iptables -A FORWARD -d {edge} -j LOG --log-prefix {token}:", "iptables -A FORWARD -d {edge} -m limit --limit 5/min -j LOG"]
+out = "FORWARD: rule {n4} added"
+
+[[step]]
+stage = "pivot"
+level = 3
+at = "root"
+goal = "Drop the connections that are already open"
+cmd = ["conntrack -D -s {cam} -d {edge}", "conntrack -D -s {cam}"]
+out = "{n5} flow entries deleted"
+
+[[step]]
+stage = "exfiltrate"
+at = "root"
+goal = "Copy the capture to the owner's machine at {me}"
+cmd = ["scp /root/{file}.pcap {user}@{me}:evidence/"]
+out = "{file}.pcap   100%   {kb}KB   00:01"
+
+[[step]]
+stage = "clean up"
+at = "root"
+goal = "Check that the rule is working"
+cmd = ["iptables -L FORWARD -n -v --line-numbers", "iptables -nvL FORWARD"]
+out = "1  {n6} pkts  DROP  {cam} -> {edge}"
+
+[[step]]
+stage = "clean up"
+level = 2
+at = "root"
+goal = "Keep the rules after a reboot"
+cmd = ["iptables-save > /etc/iptables/rules.v4", "netfilter-persistent save"]
+out = "rules saved"
+
+[[step]]
+stage = "clean up"
+at = "root"
+goal = "Leave"
+cmd = ["exit", "logout"]
+out = "connection to {gw} closed"

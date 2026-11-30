@@ -1,0 +1,129 @@
+title = "Slow Comet"
+brief = """
+A weather satellite passes in minutes and its ground station is
+stuck. The station is {h_files} at {files}, reachable through {jump}."""
+done = "Signal locked. The comet says hello."
+
+[prompts]
+local = "{op}@{box}:~$ "
+gs = "{user}@{h_files}:~$ "
+
+[[step]]
+stage = "recon"
+at = "local"
+goal = "See how you get to {jump}"
+cmd = ["ip route get {jump}", "ip -4 route get {jump}"]
+out = "{jump} via {gw} dev {if} src {me}"
+
+[[step]]
+stage = "recon"
+level = 2
+at = "local"
+goal = "Check the round trip"
+cmd = ["ping -c 5 -i 0.2 {jump}", "ping -c 5 -q {jump}"]
+out = "5 received, 0% packet loss, avg {ms2} ms"
+
+[[step]]
+stage = "scan"
+at = "local"
+goal = "Find the port that {jump} listens on"
+cmd = ["nmap -Pn -p 2000-9000 {jump}", "nmap -Pn -p- {jump}"]
+out = "{p_ssh}/tcp  open  ssh   # operator: {user}"
+
+[[step]]
+stage = "access"
+level = 3
+at = "local"
+goal = "Load the station key, {key}"
+cmd = ["ssh-add ~/.ssh/{key}", "ssh-add -t 900 ~/.ssh/{key}"]
+out = "identity added: {key}"
+
+[[step]]
+stage = "pivot"
+at = "local"
+goal = "Hop through {jump} to the station"
+cmd = ["ssh -J {user}@{jump}:{p_ssh} {user}@{files}"]
+out = "{h_files}: receiver service is FAILED"
+
+[[step]]
+stage = "scan"
+at = "gs"
+goal = "Ask why the receiver failed"
+cmd = ["systemctl status receiver", "journalctl -u receiver -n 5"]
+out = """
+receiver: port {p_hi} already in use
+receiver: giving up"""
+
+[[step]]
+stage = "scan"
+at = "gs"
+goal = "Find what holds port {p_hi}"
+cmd = ["ss -ltnp 'sport = :{p_hi}'", "sudo lsof -i :{p_hi}"]
+out = "LISTEN {files}:{p_hi}  {token}  pid={pid}"
+
+[[step]]
+stage = "pivot"
+level = 2
+at = "gs"
+goal = "See when that process began"
+cmd = ["ps -o pid,lstart,cmd -p {pid}", "ps -fp {pid}"]
+out = "{pid}  {time}  /opt/{dir}/{token} --old"
+
+[[step]]
+stage = "access"
+at = "gs"
+goal = "Stop it"
+cmd = ["sudo kill {pid}", "sudo kill -TERM {pid}"]
+out = "{pid} ended"
+
+[[step]]
+stage = "access"
+at = "gs"
+goal = "Start the receiver"
+cmd = ["sudo systemctl restart receiver", "sudo systemctl start receiver"]
+out = "receiver: listening on {p_hi}, waiting for lock"
+
+[[step]]
+stage = "access"
+level = 3
+at = "gs"
+goal = "Set the clock before the pass"
+cmd = ["sudo chronyc makestep", "sudo chronyc -a makestep"]
+out = "200 OK, off by {ms1} ms"
+
+[[step]]
+stage = "exfiltrate"
+level = 2
+at = "gs"
+goal = "Tune to the downlink"
+cmd = ["rigctl -m 2 F 137{d1}00000", "rigctl -m 2 set_freq 137{d1}00000"]
+out = "137.{d1} MHz"
+
+[[step]]
+stage = "exfiltrate"
+at = "gs"
+goal = "Record the pass"
+cmd = ["nc -u -l {p_hi} > pass_{n1}.raw", "timeout 600 nc -u -l {p_hi} > pass_{n1}.raw"]
+out = "{kb}00 frames, lock at {time}"
+
+[[step]]
+stage = "exfiltrate"
+level = 3
+at = "gs"
+goal = "Check the recording"
+cmd = ["sha256sum pass_{n1}.raw", "file pass_{n1}.raw"]
+out = "{hash}  pass_{n1}.raw"
+
+[[step]]
+stage = "exfiltrate"
+at = "gs"
+goal = "Send it home to {me}"
+cmd = ["scp pass_{n1}.raw {op}@{me}:passes/", "rsync -az pass_{n1}.raw {op}@{me}:passes/"]
+out = "pass_{n1}.raw   100%   {kb}KB   00:02"
+
+[[step]]
+stage = "clean up"
+at = "gs"
+goal = "Log out"
+cmd = ["exit", "logout"]
+out = "connection to {files} closed"

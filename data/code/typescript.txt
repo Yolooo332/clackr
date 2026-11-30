@@ -1,0 +1,230 @@
+=== clamp
+export function clamp(x: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(x, hi));
+}
+=== debounce
+export function debounce<T extends unknown[]>(
+  fn: (...args: T) => void,
+  ms: number,
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (...args: T) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+}
+=== fetch json
+export async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Request failed: ${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+=== group by
+export function groupBy<T>(list: T[], key: (item: T) => string) {
+  const groups = new Map<string, T[]>();
+  for (const item of list) {
+    const k = key(item);
+    groups.set(k, [...(groups.get(k) ?? []), item]);
+  }
+  return groups;
+}
+=== union
+type Shape =
+  | { kind: "circle"; radius: number }
+  | { kind: "rect"; width: number; height: number };
+export function area(shape: Shape): number {
+  switch (shape.kind) {
+    case "circle":
+      return Math.PI * shape.radius ** 2;
+    case "rect":
+      return shape.width * shape.height;
+  }
+}
+=== event emitter
+type Handler = (payload: unknown) => void;
+export class Emitter {
+  private handlers = new Map<string, Set<Handler>>();
+  on(name: string, fn: Handler) {
+    const set = this.handlers.get(name) ?? new Set();
+    set.add(fn);
+    this.handlers.set(name, set);
+    return () => set.delete(fn);
+  }
+  emit(name: string, payload: unknown) {
+    this.handlers.get(name)?.forEach((fn) => fn(payload));
+  }
+}
+=== stack
+export class Stack<T> {
+  private items: T[] = [];
+  push(item: T): void {
+    this.items.push(item);
+  }
+  pop(): T | undefined {
+    return this.items.pop();
+  }
+  get size(): number {
+    return this.items.length;
+  }
+}
+=== sleep and retry
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export async function retry<T>(fn: () => Promise<T>, times = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (i >= times) throw err;
+      await sleep(2 ** i * 100);
+    }
+  }
+}
+=== pick
+export function pick<T, K extends keyof T>(obj: T, keys: K[]) {
+  const out = {} as Pick<T, K>;
+  for (const key of keys) {
+    out[key] = obj[key];
+  }
+  return out;
+}
+=== reducer
+interface State {
+  count: number;
+  step: number;
+}
+type Action = { type: "add" } | { type: "reset" };
+export function reducer(state: State, action: Action): State {
+  if (action.type === "add") {
+    return { ...state, count: state.count + state.step };
+  }
+  return { ...state, count: 0 };
+}
+=== chunk
+export function chunk<T>(list: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) {
+    out.push(list.slice(i, i + size));
+  }
+  return out;
+}
+=== slug
+export const slugify = (title: string): string =>
+  title
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+=== type guard
+interface User {
+  id: number;
+  name: string;
+}
+export function isUser(value: unknown): value is User {
+  const v = value as User;
+  return typeof v?.id === "number" && typeof v?.name === "string";
+}
+=== memoize
+export function memoize<A, R>(fn: (arg: A) => R): (arg: A) => R {
+  const cache = new Map<A, R>();
+  return (arg) => {
+    if (!cache.has(arg)) {
+      cache.set(arg, fn(arg));
+    }
+    return cache.get(arg)!;
+  };
+}
+=== generator
+export function* range(start: number, end: number, step = 1) {
+  for (let i = start; i < end; i += step) {
+    yield i;
+  }
+}
+=== binary search
+export function find(list: number[], want: number): number {
+  let lo = 0;
+  let hi = list.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid] === want) return mid;
+    if (list[mid] < want) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}
+=== result type
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+export function parsePort(text: string): Result<number> {
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 1 || n > 65535) {
+    return { ok: false, error: `bad port: ${text}` };
+  }
+  return { ok: true, value: n };
+}
+=== sum by
+export const sumBy = <T>(list: T[], get: (item: T) => number) =>
+  list.reduce((total, item) => total + get(item), 0);
+=== query string
+export function toQuery(params: Record<string, string | number>) {
+  return Object.entries(params)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join("&");
+}
+=== queue
+export class Queue {
+  private tail: Promise<unknown> = Promise.resolve();
+  add<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.tail.then(job);
+    this.tail = run.catch(() => undefined);
+    return run;
+  }
+}
+=== deep equal
+export function equal(a: any, b: any): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object") return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((k) => equal(a[k], b[k]))
+  );
+}
+=== unique
+export function uniqueBy<T, K>(list: T[], key: (item: T) => K): T[] {
+  const seen = new Set<K>();
+  return list.filter((item) => {
+    const k = key(item);
+    return seen.has(k) ? false : seen.add(k);
+  });
+}
+=== store
+type Listener<T> = (state: T) => void;
+export function createStore<T>(state: T) {
+  const listeners = new Set<Listener<T>>();
+  return {
+    get: () => state,
+    set(next: T) {
+      state = next;
+      listeners.forEach((fn) => fn(state));
+    },
+    subscribe(fn: Listener<T>) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+}
+=== format bytes
+const UNITS = ["B", "KB", "MB", "GB"];
+export function formatBytes(n: number): string {
+  let i = 0;
+  while (n >= 1024 && i < UNITS.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return `${n.toFixed(1)} ${UNITS[i]}`;
+}
+=== mapped type
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+type Form = { email: string; age: number };
+export const empty: Nullable<Form> = { email: null, age: null };
