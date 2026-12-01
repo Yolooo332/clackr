@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/Yolooo332/clackr/main/install.sh | 
 clackr
 ```
 
-With Homebrew: `brew install yolooo332/tap/clackr`
+With Homebrew: `brew install yolooo332/tap/clackr`. With Rust: `cargo install --locked clackr`
 
 Windows, in PowerShell:
 
