@@ -3,13 +3,13 @@ name = "clackr"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
-description = "A very fast typing trainer for the terminal"
+description = "A typing trainer where you hack a network or type to the beat, in your terminal"
 license = "MIT"
 repository = "https://github.com/Yolooo332/clackr"
 keywords = ["typing", "tui", "terminal", "wpm", "game"]
 categories = ["command-line-utilities", "games"]
 readme = "README.md"
-exclude = ["/.github", "/docs", "/tools", "/install.sh", "/install.ps1", "/src/app/snapshots"]
+exclude = ["/.github", "/docs", "/tools", "/CONTRIBUTING.md", "/install.sh", "/install.ps1", "/src/app/snapshots"]
 
 [dependencies]
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }

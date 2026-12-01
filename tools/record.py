@@ -56,23 +56,51 @@ def command():
     row = [r for r in plain() if r.endswith("↵")][-1]
     return re.split(r"[$#>] ", row.strip(), maxsplit=1)[1].rstrip("↵")
 
+def follow(seconds):
+    """Play Cadence for a while, starting each word as the marker gets to it."""
+    began = last = time.time()
+    played = None
+    def look():
+        nonlocal last
+        snap(0)
+        now = time.time()
+        clock[0] += now - last
+        last = now
+    while time.time() - began < seconds:
+        look()
+        rows = plain()
+        y = next((i for i, r in enumerate(rows) if "▼" in r), None)
+        cursor = frames[-1][2]
+        if y is None or not cursor or cursor[1] != y + 1:
+            continue
+        x, line = cursor[0], rows[y + 1]
+        due = rows[y].index("▼") >= x and (x == 0 or line[x - 1] == " ")
+        if due and line[x:x + 1].strip() and (x, line) != played:
+            played = (x, line)
+            for c in line[x:].split()[0] + " ":
+                tmux("send-keys", *(["Space"] if c == " " else ["-l", c]))
+                look()
+
 def tour():
     start("words 10 --seed 11")
     lines = plain()
-    top = next(i for i, l in enumerate(lines) if "time  words" in l or "‹ words" in l)
+    top = next(i for i, l in enumerate(lines) if re.search(r"\b10\b.*\b25\b", l))
     words = " ".join(" ".join(lines[top + 1:top + 6]).split()[:10])
     text(words, 0.12)
     snap(2.2)
+    start("breach easy paper_lantern --seed 6", 2.0)
+    for _ in range(3):
+        text(command(), 0.1)
+        key("Enter", 0.8)
+    snap(1.2)
+    start("cadence normal paper_boats --set sound=off", 1.6)
+    tmux("send-keys", "Space")
+    follow(13)
     start("code python --seed 8")
     for row in [r for r in plain() if r.endswith("↵")][:3]:
         text(row.strip().rstrip("↵"), 0.11)
         key("Enter", 0.1)
     snap(0.8)
-    start("breach easy paper_lantern --seed 6", 2.0)
-    for _ in range(4):
-        text(command(), 0.1)
-        key("Enter", 0.8)
-    snap(1.2)
     start("--theme tidepool", 0.8)
     for _ in range(5):
         key("C-t", 0.7)
@@ -171,7 +199,7 @@ def svg():
                 timed(f'<rect x="{x*CW}" y="{y*CH}" width="2" height="{CH}" fill="#ff9b54"/>', times[a], times[i])
             a = i
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -14 {w+28} {h+28}" width="{w+28}" role="img" '
-            f'aria-label="clackr: a words test, Python code, a Breach mission, and themes">'
+            f'aria-label="clackr: a words test, a Breach mission, Cadence, Python code and themes">'
             f'<rect x="-14" y="-14" width="{w+28}" height="{h+28}" rx="10" fill="{BG}"/>'
             f'<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" xml:space="preserve">'
             + "".join(out) + "</g></svg>\n")

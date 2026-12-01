@@ -1,0 +1,29 @@
+name: Something is wrong
+description: A bug, a crash or a slow terminal
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: clackr version
+      description: What `clackr --version` prints
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and terminal
+      placeholder: macOS 15, Ghostty 1.2
+    validations:
+      required: true
+  - type: textarea
+    id: latency
+    attributes:
+      label: If it feels slow
+      description: What `clackr --bench-latency` prints

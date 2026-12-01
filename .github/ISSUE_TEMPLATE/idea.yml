@@ -1,0 +1,10 @@
+name: An idea
+description: A mode, a mission, a track, a setting
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and when would you use it?
+    validations:
+      required: true

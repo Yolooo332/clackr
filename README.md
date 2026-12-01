@@ -2,32 +2,47 @@
 
 <p align="center">
   <b>A typing trainer that lives in your terminal and answers before you notice.</b><br>
-  Prose, code, and a hacking game you play with nothing but your keyboard.
+  Hack a network, type to the beat, or just get faster at prose and code.
 </p>
 
 <p align="center">
   macOS, Linux and Windows &nbsp;·&nbsp; one binary under 4 MB &nbsp;·&nbsp; no account, no telemetry &nbsp;·&nbsp; MIT
 </p>
 
-<p align="center"><img src="docs/demo.svg" alt="A words test, Python code, a Breach mission, and themes" width="784"></p>
+<p align="center"><img src="docs/demo.svg" alt="A words test, a Breach mission, Cadence, Python code and themes" width="784"></p>
 
 ## Try it
 
+macOS and Linux:
+
 ```sh
-git clone https://github.com/Yolooo332/clackr && clackr/install.sh
+curl -fsSL https://raw.githubusercontent.com/Yolooo332/clackr/main/install.sh | sh
 clackr
 ```
 
-On Windows, in PowerShell:
+Windows, in PowerShell:
 
 ```powershell
-git clone https://github.com/Yolooo332/clackr
-powershell -ExecutionPolicy Bypass -File clackr\install.ps1
-clackr    # in a new terminal
+irm https://raw.githubusercontent.com/Yolooo332/clackr/main/install.ps1 | iex
+clackr
 ```
 
-That's it: no setup, no config, you are in. (Building needs [Rust](https://rustup.rs); the installer writes one file,
-in a folder on your `PATH`. On Windows it adds that folder for you.)
+That's it: no setup, no config, you are in. The installer downloads the latest release, checks its SHA-256 and writes
+one file, in a folder on your `PATH` (on Windows it adds that folder for you). To remove clackr, delete that file.
+You can read [`install.sh`](install.sh) and [`install.ps1`](install.ps1) first, or pick a file from
+[Releases](https://github.com/Yolooo332/clackr/releases).
+
+<details>
+<summary>Build it yourself</summary>
+
+Needs [Rust](https://rustup.rs) 1.89 or newer.
+
+```sh
+git clone https://github.com/Yolooo332/clackr && clackr/install.sh
+```
+
+On Windows: `powershell -ExecutionPolicy Bypass -File clackr\install.ps1`
+</details>
 
 Just start typing. `↑↓` picks a mode, `←→` its length, topic, language or level, and `Tab` gives you a new test.
 Got 60 seconds? `clackr time 60`. Feeling brave? `clackr breach hard`.
@@ -162,7 +177,7 @@ cargo bench
 ```
 
 A new mode is one file in `src/modes` and one line in its `REGISTRY`. Commands shown by any mode are only text
-to type: clippy rejects `std::process::Command`. [Releasing](docs/RELEASING.md).
+to type: clippy rejects `std::process::Command`. [Contributing](CONTRIBUTING.md), [releasing](docs/RELEASING.md).
 </details>
 
 MIT. Where the bundled data comes from: [`data/SOURCES.md`](data/SOURCES.md).

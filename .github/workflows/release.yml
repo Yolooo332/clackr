@@ -1,10 +1,14 @@
-# Runs when a version tag is pushed. Leaves a draft release for a person to
-# look over and publish. Started by hand it only builds.
+# Started by hand. Builds everything and tries the installers on it; with
+# "draft" on it also leaves a draft release for a person to look over. The tag
+# is made when that person publishes the draft.
 name: release
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      draft:
+        description: Leave a draft release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,9 +31,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The tag matches Cargo.toml
-        if: github.ref_type == 'tag'
-        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
       - if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y musl-tools
@@ -43,12 +44,9 @@ jobs:
             dist/*.zip
           if-no-files-found: error
 
-  draft:
+  bundle:
     needs: build
-    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,11 +58,87 @@ jobs:
       - name: Checksums and Homebrew formula
         run: |
           (cd dist && sha256sum *.tar.gz *.zip > SHA256SUMS)
-          tools/formula.sh "${GITHUB_REF_NAME#v}" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" dist/SHA256SUMS > dist/clackr.rb
-      - name: Notes from the changelog
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+          tools/formula.sh "$version" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" dist/SHA256SUMS > dist/clackr.rb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle
+          path: dist/*
+
+  # What a new user does, with these files in place of the latest release.
+  install:
+    needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+          path: www/releases/latest/download
+      - name: install.sh, from a pipe
+        if: runner.os != 'Windows'
         run: |
-          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on=($2==v); next} on' CHANGELOG.md > notes.md
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory www >/dev/null 2>&1 &
+          sleep 2
+          sed -e 's|^repo=.*|repo=http://127.0.0.1:8000|' -e "s|'=https'|'=http'|" install.sh > piped.txt
+          export CLACKR_BIN="$HOME/try"
+          cat piped.txt | sh
+          cat piped.txt | sh
+          "$HOME/try/clackr" --version
+          "$HOME/try/clackr" --help | grep -q cadence
+          echo damaged >> www/releases/latest/download/SHA256SUMS
+          sed -i.bak 's/^[0-9a-f]/z/' www/releases/latest/download/SHA256SUMS
+          if cat piped.txt | sh; then echo "a damaged download was installed"; exit 1; fi
+          mv www/releases/latest/download/SHA256SUMS.bak www/releases/latest/download/SHA256SUMS
+      - name: The Homebrew formula
+        if: runner.os == 'macOS'
+        run: |
+          brew tap-new --no-git local/try
+          sed "s|https://github.com/.*/releases/download/v[^/]*/|file://$PWD/www/releases/latest/download/|" \
+            www/releases/latest/download/clackr.rb > "$(brew --repository local/try)/Formula/clackr.rb"
+          brew install local/try/clackr
+          brew test local/try/clackr
+      - name: install.ps1, from a pipe, in both PowerShells
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process python -ArgumentList '-m', 'http.server', '8000', '--bind', '127.0.0.1', '--directory', 'www'
+          Start-Sleep 3
+          (Get-Content -Raw install.ps1).Replace('https://github.com/Yolooo332/clackr', 'http://127.0.0.1:8000') | Set-Content piped.txt
+          powershell -NoProfile -Command "Get-Content -Raw piped.txt | iex; clackr --version; exit `$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows PowerShell' }
+          pwsh -NoProfile -Command "Get-Content -Raw piped.txt | iex; clackr --version; exit `$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { throw 'PowerShell' }
+
+  draft:
+    needs: install
+    if: inputs.draft
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+          path: dist
+      - run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+          awk -v v="$version" '/^## /{on=($2==v); next} on' CHANGELOG.md > notes.md
           test -s notes.md
-      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "clackr ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*
-        env:
-          GH_TOKEN: ${{ github.token }}
+          # An older draft is replaced; a published release never is.
+          case $(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null) in
+            true) gh release delete "v$version" --yes ;;
+            false) echo "v$version is already published"; exit 1 ;;
+          esac
+          gh release create "v$version" --draft --target "$GITHUB_SHA" --title "clackr $version" --notes-file notes.md dist/*
