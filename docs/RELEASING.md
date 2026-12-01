@@ -1,10 +1,5 @@
 # Releasing
 
-Once, before the first release:
-
-1. Check that the name is still free on crates.io and Homebrew.
-2. Create a tap repository (`homebrew-tap`) if you want `brew install`.
-
 Every release:
 
 1. Set the version in `Cargo.toml`, run `cargo check`, and add a section to `CHANGELOG.md`.
@@ -15,7 +10,8 @@ Every release:
 5. Start the **release** workflow by hand on `main` with "draft" on. It builds five targets, tries the
    installers and the formula on them, and leaves a **draft** release with checksums and `clackr.rb`.
    Start it again to replace the draft.
-6. Look the draft over and publish it, which makes the tag. Then copy `clackr.rb` to the tap and run
+6. Look the draft over and publish it, which makes the tag. Then copy `clackr.rb` to
+   `Formula/` in [the tap](https://github.com/Yolooo332/homebrew-tap) and run
    `cargo publish`.
 
 `tools/package.sh TARGET` builds one archive locally.
